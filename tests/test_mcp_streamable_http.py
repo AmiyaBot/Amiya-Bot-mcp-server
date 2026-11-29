@@ -99,15 +99,16 @@ async def test_recruit_response_excludes_render_only_base64(tmp_path: Path) -> N
         card_service=card_service,
     )
 
-    response = await query_recruit(
+    result = await query_recruit(
         context,
         ["近卫干员", "输出", "近战位"],
     )
+    response = result.to_response()
 
     assert response["card_image_url"].startswith("https://example.test/cards/")
     response_operators = [
         item
-        for group in response["groups"]
+        for group in response["data"]["groups"]
         for item in group["operators"]
     ]
     assert response_operators
