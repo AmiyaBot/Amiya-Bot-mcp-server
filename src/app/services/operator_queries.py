@@ -1,23 +1,25 @@
 from __future__ import annotations
 
-from src.domain.services.autochess_bond import current_bonds, bond_search_item
-
-from src.domain.services.autochess_strategy import current_strategies, strategy_search_item
-
-import base64
 import hashlib
 import json
 from dataclasses import dataclass
 import logging
 from pathlib import Path
+from typing import Literal
 
 from src.app.context import AppContext, get_bundle_resource_root
+from src.app.services.operator_card_assets import (
+    _build_skin_portrait_data_uri,
+    _build_skill_icon_data_uri,
+    _build_token_avatar_data_uri,
+)
 from src.app.services.integrated_strategy_collectible_output import (
     build_collectible_payload,
 )
 from src.app.services.integrated_strategy_item_output import (
     build_integrated_strategy_item_payload,
 )
+from src.app.services.operator_dossier_output import build_operator_dossier_context
 from src.app.services.operator_material_output import build_operator_material_payload, render_operator_material_markdown
 from src.app.services.operator_module_output import build_operator_module_payload, render_operator_module_markdown
 from src.app.services.material_output import build_material_payload
@@ -35,7 +37,10 @@ from src.app.services.operator_skin_assets import (
     resolve_operator_skin_artifact,
     resolve_skin_artifact_by_id,
 )
+from src.data.models.bundle import DataBundle
 from src.domain.models.operator import Operator
+from src.domain.services.autochess_bond import bond_search_item, current_bonds
+from src.domain.services.autochess_strategy import current_strategies, strategy_search_item
 from src.domain.services.operator import (
     build_operator_query_result,
     build_operator_template_bg_data,
@@ -53,6 +58,7 @@ from src.helpers.gamedata.search import MatchResult, build_sources, search_sourc
 logger = logging.getLogger(__name__)
 OPERATOR_INFO_CARD_REVISION = "card-v23"
 OPERATOR_PORTRAIT_CARD_REVISION = "portrait-v5"
+OPERATOR_DOSSIER_CARD_REVISION = "dossier-v3"
 OPERATOR_MATERIAL_CARD_REVISION = "mat-v1"
 OPERATOR_MODULE_CARD_REVISION = "module-v2"
 OPERATOR_TOKEN_CARD_REVISION = "token-v5"
@@ -60,6 +66,8 @@ OPERATOR_SKIN_CARD_REVISION = "skin-v1"
 OPERATOR_SKIN_SELECTION_CARD_REVISION = "skin-selection-v2"
 MATERIAL_CARD_REVISION = "material-v1"
 OPERATOR_SKILL_TEXT_REVISION = "skill-v2"
+
+OperatorCardStyle = Literal["default", "rhodes_island_archive"]
 
 
 @dataclass(slots=True)
@@ -366,35 +374,6 @@ def _resolve_safe_local_artifact_path(
         return None
 
 
-def _build_png_data_uri(path: Path) -> str | None:
-    """读取 PNG 资源并转为 data uri；不存在返回 None（模板侧隐藏图片）"""
-    if not path or not path.exists():
-        return None
-    try:
-        payload = base64.b64encode(path.read_bytes()).decode("ascii")
-        return f"data:image/png;base64,{payload}"
-    except Exception:
-        logger.warning("读取图片资源失败: path=%s", path, exc_info=True)
-        return None
-
-
-def _build_token_avatar_data_uri(resource_root: Path, token_id: str) -> str | None:
-    """读取召唤物头像并转为 data uri；头像缺失返回 None（模板侧隐藏图片）"""
-    if not resource_root:
-        return None
-    return _build_png_data_uri(resource_root / "assets" / "avatar" / f"{token_id}#1.png")
-
-
-def _build_skill_icon_data_uri(resource_root: Path, icon_id: str) -> str | None:
-    """读取技能图标并转为 data uri；图标缺失返回 None（模板侧隐藏图片）"""
-    if not resource_root or not icon_id:
-        return None
-    icon_path = resource_root / "assets" / "skill" / icon_id
-    if not icon_path.suffix:
-        icon_path = icon_path.with_suffix(".png")
-    return _build_png_data_uri(icon_path)
-
-
 async def _render_operator_token_card(
     context: AppContext,
     bundle,
@@ -610,13 +589,6 @@ async def _render_operator_skin_card(
     )
 
 
-def _build_skin_portrait_data_uri(resource_root: Path, skin_id: str) -> str | None:
-    """读取 180×360 皮肤半身像作为选择卡预览；缺失时由调用方回退到立绘。"""
-    if not resource_root or not skin_id:
-        return None
-    return _build_png_data_uri(resource_root / "assets" / "portrait" / f"{skin_id}.png")
-
-
 async def _render_operator_skin_selection_card(
     context: AppContext,
     operator: Operator,
@@ -762,12 +734,15 @@ async def query_operator_skins(
 def _resolve_operator_by_id(
     context: AppContext,
     operator_id: str,
+    *,
+    bundle: DataBundle | None = None,
 ) -> Operator | QueryExecutionResult:
     normalized_operator_id = str(operator_id or "").strip()
     if not normalized_operator_id:
         return QueryExecutionResult(message="operator_id 不能为空")
 
-    bundle = context.data_repository.get_bundle()
+    if bundle is None:
+        bundle = context.data_repository.get_bundle()
     operator = bundle.operators.get(normalized_operator_id)
     if operator is not None:
         return operator
@@ -904,16 +879,20 @@ def search(
 async def query_operator_basic_by_id(
     context: AppContext,
     operator_id: str,
+    *,
+    style: OperatorCardStyle = "default",
 ) -> QueryExecutionResult:
+    if style not in ("default", "rhodes_island_archive"):
+        return QueryExecutionResult(message=f"未知干员卡片样式: {style}")
+    archive = style == "rhodes_island_archive"
     try:
-        resolved = _resolve_operator_by_id(context, operator_id)
+        bundle = context.data_repository.get_bundle()
+        resolved = _resolve_operator_by_id(context, operator_id, bundle=bundle)
         if isinstance(resolved, QueryExecutionResult):
             return resolved
 
         # 已通过 ID 拿到 Operator，直接构建 QueryResult，无需再做名称搜索
-        result = build_operator_query_result(context, resolved)
-
-        bundle = context.data_repository.get_bundle()
+        result = build_operator_query_result(context, resolved, bundle=bundle)
         bundle_version = getattr(bundle, "version", None) or getattr(bundle, "hash", None) or "v0"
 
         # 召唤物：组装语义化条目并渲染召唤物卡片（失败降级为无卡片 URL）
@@ -942,8 +921,12 @@ async def query_operator_basic_by_id(
             token_card_url=token_card_url,
         )
         portrait = context.cfg.PortraitAttributeCardEnabled
-        card_template = "operator_info_portrait" if portrait else "operator_info"
-        card_revision = OPERATOR_PORTRAIT_CARD_REVISION if portrait else OPERATOR_INFO_CARD_REVISION
+        if archive:
+            card_template, card_revision = "operator_dossier", OPERATOR_DOSSIER_CARD_REVISION
+        elif portrait:
+            card_template, card_revision = "operator_info_portrait", OPERATOR_PORTRAIT_CARD_REVISION
+        else:
+            card_template, card_revision = "operator_info", OPERATOR_INFO_CARD_REVISION
         payload_key = f"operator:{resolved.id}:{bundle_version}:{card_revision}"
         if result.data.get("autochess"):
             # 当期切换可能先于资源版本变化，缓存需区分实际展示的棋子信息。
@@ -956,30 +939,39 @@ async def query_operator_basic_by_id(
         image_path = None
         skin_artifact = None
         try:
-            try:
-                skin_artifact = await resolve_operator_skin_artifact(
-                    context,
-                    resolved,
-                    bundle.tables,
-                    resource_root=get_bundle_resource_root(bundle, context),
-                    prefer_elite_two=portrait,
-                )
-            except Exception:
-                logger.warning(
-                    "准备干员立绘素材失败，将继续尝试生成角色卡: operator_id=%s operator=%s",
-                    resolved.id,
-                    resolved.name,
-                    exc_info=True,
+            dossier = None
+            if archive:
+                dossier = build_operator_dossier_context(
+                    context, bundle, result, structured_payload, token_entries, bundle_version
                 )
 
-            if skin_artifact is not None:
-                result.data["skin_url"] = skin_artifact.to_data_uri()
-                result.data["skin_public_url"] = skin_artifact.url or ""
+            if dossier is None or not dossier["portrait"]:
+                try:
+                    skin_artifact = await resolve_operator_skin_artifact(
+                        context,
+                        resolved,
+                        bundle.tables,
+                        resource_root=get_bundle_resource_root(bundle, context),
+                        prefer_elite_two=portrait or archive,
+                    )
+                except Exception:
+                    logger.warning(
+                        "准备干员立绘素材失败，将继续尝试生成角色卡: operator_id=%s operator=%s",
+                        resolved.id,
+                        resolved.name,
+                        exc_info=True,
+                    )
+
+                if skin_artifact is not None:
+                    result.data["skin_url"] = skin_artifact.to_data_uri()
+                    result.data["skin_public_url"] = skin_artifact.url or ""
+                if dossier is not None and skin_artifact is not None:
+                    dossier["portrait"] = result.data["skin_url"]
 
             card_artifact = await context.card_service.get(
                 template=card_template,
                 payload_key=payload_key,
-                payload=result,
+                payload=dossier if dossier is not None else result,
                 format="png",
                 params=None,
             )
@@ -1011,7 +1003,7 @@ async def query_operator_basic_by_id(
                         resolved,
                         bundle.tables,
                         resource_root=get_bundle_resource_root(bundle, context),
-                        prefer_elite_two=portrait,
+                        prefer_elite_two=portrait or archive,
                     )
                 if skin_artifact is not None:
                     image_url = skin_artifact.url

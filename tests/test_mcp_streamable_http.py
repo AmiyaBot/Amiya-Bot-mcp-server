@@ -236,6 +236,15 @@ async def test_streamable_http_initialize_and_list_tools(tmp_path: Path) -> None
             assert ids_schema["minItems"] == 1
             assert ids_schema["maxItems"] == 20
 
+            operator_tool = next(
+                tool for tool in tools if tool["name"] == "get_operator_basic_data"
+            )
+            operator_schema = operator_tool["inputSchema"]
+            assert operator_schema["required"] == ["operator_id"]
+            style_schema = operator_schema["properties"]["style"]
+            assert style_schema["default"] == "default"
+            assert set(style_schema["enum"]) == {"default", "rhodes_island_archive"}
+
             recruit_with_tag_tool = next(
                 tool for tool in tools if tool["name"] == "recruit_with_tag"
             )

@@ -40,6 +40,7 @@ class HTMLToPNGTransformer(Transformer):
     - transparent: true/false
     - chromium_args: ["--font-render-hinting=medium", ...]  # 可选
     - headless: true/false  # 可选
+    - local_html_path: 卡片服务生成的本地 HTML 路径，用于加载同为 file URL 的资源
     """
 
     input_mime = "text/html"
@@ -51,7 +52,9 @@ class HTMLToPNGTransformer(Transformer):
 
         cfg = cfg or {}
 
-        viewport = cfg.get("viewport") or {"width": 900, "height": 520}
+        viewport = dict(cfg.get("viewport") or {"width": 900, "height": 520})
+        device_scale_factor = viewport.pop("deviceScaleFactor", 1)
+        local_html_path = cfg.get("local_html_path")
         full_page = bool(cfg.get("full_page", False))
         wait_until = cfg.get("wait_until", "networkidle")
         extra_wait_ms = int(cfg.get("extra_wait_ms", 0))
@@ -85,8 +88,13 @@ class HTMLToPNGTransformer(Transformer):
                 )
                 raise
             try:
-                page = await browser.new_page(viewport=viewport)  # type: ignore
-                await page.set_content(input, wait_until=wait_until)
+                page = await browser.new_page(
+                    viewport=viewport, device_scale_factor=device_scale_factor
+                )
+                if local_html_path is not None:
+                    await page.goto(local_html_path.as_uri(), wait_until=wait_until)
+                else:
+                    await page.set_content(input, wait_until=wait_until)
 
                 if extra_wait_ms > 0:
                     await page.wait_for_timeout(extra_wait_ms)
