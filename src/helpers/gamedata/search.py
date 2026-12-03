@@ -605,8 +605,52 @@ def build_sources(
         ),
     ]
 
+    from src.domain.services.autochess_bond import current_bonds
+    bonds = current_bonds(bundle)
+    bond_aliases = {}
+    for entry in bonds.values():
+        for alias in (entry["name"], f"卫戍协议{entry['name']}", f"卫戍协议 {entry['name']}", f"盟约{entry['name']}"):
+            bond_aliases.setdefault(alias, []).append(entry)
+    all_source.append(SourceSpec(key="autochess_bond", candidates=lambda: list(bond_aliases),
+                                 resolve=lambda key: bond_aliases[key], allow_fuzzy=True))
+
+    from src.domain.services.autochess_strategy import current_strategies
+    strategies = current_strategies(bundle)
+    strategy_aliases = {}
+    for entry in strategies.values():
+        names = [entry["name"], f"卫戍协议{entry['name']}", f"卫戍协议 {entry['name']}", f"策略{entry['name']}"]
+        if entry.get("owner_name"):
+            names.extend([entry["owner_name"], f"卫戍协议 {entry['owner_name']}"])
+        for alias in dict.fromkeys(names):
+            strategy_aliases.setdefault(alias, []).append(entry)
+    all_source.append(SourceSpec(key="autochess_strategy", candidates=lambda: list(strategy_aliases),
+                                 resolve=lambda key: strategy_aliases[key], allow_fuzzy=True))
+
     if source_key:
         filtered = [s for s in all_source if s.key in source_key]
         return filtered
     else:
         return all_source
+
+
+# AI-REMOVED 2026-11-10:
+# Reason: 用户仅授权结构化数据，撤回未经授权的卫戍协议查询和卡片接入。
+# Trigger: 用户要求先去掉本次新增接口，后续按指导梳理添加。
+# Evidence: 本次工作区 diff 中新增的卫戍协议工具、搜索和卡片代码。
+# Replacement: None；仅保留 src/data/repository/bundle/autochess.py 数据结构化。
+# Risk: Low；既有查询入口保持原行为。
+# Human Review: Required
+# Original code:
+#         if "autochess" in source_key:
+#             all_source.append(_autochess_source(bundle))
+#         all_source.append(_autochess_source(bundle))
+#
+#
+# def _autochess_source(bundle) -> SourceSpec:
+#     aliases = getattr(bundle, "autochess_alias_to_ids", {}) or {}
+#     entries = getattr(bundle, "autochess_entries", {}) or {}
+#     return SourceSpec(
+#         key="autochess",
+#         candidates=lambda: list(aliases),
+#         resolve=lambda name: [entries[eid] for eid in aliases[name] if eid in entries],
+#     )

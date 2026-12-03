@@ -8,13 +8,16 @@ from src.adapters.mcp.tool_logging import log_tool_exception
 from src.adapters.mcp.tool_logging import log_tool_not_ready
 from src.adapters.mcp.tool_logging import log_tool_start
 from src.app.context import AppContext
-from src.app.services.operator_queries import query_operator_basic_by_id
+from src.app.services.operator_queries import OperatorCardStyle, query_operator_basic_by_id
 
 logger = logging.getLogger(__name__)
 
 
 _DATA_TOOL_DESC = """根据干员 ID 获取干员的结构化数据（属性、分类、技能数据等），以及一张包含上述全部数据的精美展示卡URL。
 请先调用 search 进行模糊搜索，再把返回的 id 传给本工具。
+若该干员具有当前卫戍协议的盟约和特质，角色卡与返回数据的“卫戍协议”分区一并展示棋子等阶、盟约、基础购买价格和完整特质；无此资料的干员不显示该分区，无需调用独立工具。
+
+style 可选 default（按服务配置使用默认布局）或 rhodes_island_archive（罗德岛数据文献馆档案）。
 
 “技能”字段只展示每个技能的最高可用等级快照，并在 JSON 中标明实际的游戏内等级：通常4星及以上干员为专精三数据，3星干员为7级数据，2星及以下干员没有技能。需要完整技能列表及每个技能的全部等级数据时，请调用 get_operator_skill。
 
@@ -41,12 +44,17 @@ def register_operator_basic_data_tool(mcp, app):
     @mcp.tool(description=_DATA_TOOL_DESC)
     async def get_operator_basic_data(
         operator_id: Annotated[str, Field(description='干员ID，可先调用 search 获取')],
+        style: Annotated[
+            OperatorCardStyle,
+            Field(description="卡片样式：default 或 rhodes_island_archive"),
+        ] = "default",
     ) -> dict:
         tool_name = "get_operator_basic_data"
         started_at = log_tool_start(
             logger,
             tool_name,
             operator_id=operator_id,
+            style=style,
         )
 
         try:
@@ -60,6 +68,7 @@ def register_operator_basic_data_tool(mcp, app):
             result = await query_operator_basic_by_id(
                 context,
                 operator_id=operator_id,
+                style=style,
             )
             result_payload = result.to_response()
             # 仅返回结构化数据，去掉图片 URL

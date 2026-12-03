@@ -5,21 +5,54 @@
 
 AmiyaBot MCP Server 是面向《明日方舟》数据查询的 MCP 服务。它基于本地游戏资源提供结构化数据和图片卡片，并附带命令行工具 `amiyabot-cli`。
 
-1.0.8 版本支持查询干员、技能、精英化与技能升级材料、模组、召唤物、皮肤、材料、关卡、敌人、公开招募、集成战略藏品与主题机制道具和游戏术语。
+1.1.3 版本支持查询干员、技能、精英化与技能升级材料、模组、召唤物、皮肤、材料、关卡、敌人、公开招募、集成战略藏品与主题机制道具、卫戍协议盟约与策略和游戏术语。
+
+## v1.1.3 更新
+
+- 修复公开招募组合筛选，仅展示能够锁定四星及以上干员的标签组合。
+- 不再展示可能招募到一至三星干员的组合，并更新结果图片缓存版本。
+
+## v1.1.2 更新
+
+- 新增可选竖版干员角色卡，采用罗德岛档案风格与手机长图排版。
+- 全局配置 `PortraitAttributeCardEnabled` 默认关闭，支持 Docker 配置挂载与 Helm values 设置。
+- 新版卡片优先精二默认立绘，缺少时回退初始立绘，不选择具名时装。
+- 技能范围右对齐、潜能按等级单列展示，优化卫戍协议图标、价格与条件标签。
+
+## v1.1.1 更新
+
+- 盟约卡的所属棋子改为纵向列表，展示头像、名称、等阶和完整普通／精锐特质。
+- 特质文案复用干员角色卡数据，相同文案与价格的普通／精锐条目合并展示。
+
+## v1.1.0 更新
+
+- 干员卡新增当期卫戍协议棋子信息：盟约、完整特质、价格和 I～VI 等阶标识；无相关信息的干员保持原排版。
+- 新增盟约详情卡，展示盟约效果及所属棋子的头像、名称和等阶。
+- 新增策略详情卡，展示发起人、主动／被动技能、使用限制和独立的解锁条件。
+- 当期盟约与策略接入统一模糊搜索和分类选择卡。
+- 放大盟约、策略大卡及搜索卡文字，改善效果说明和解锁条件的可读性。
+
+## v1.0.9 更新
+
+- 搜索与卡片生成解耦，`search` 不再自动渲染选择卡，减少搜索等待时间。
+- 新增 `build_search_card(ids=[...])`，由 agent 根据上下文筛选候选后组装并展示卡片。
+- 按选中 ID 的传入顺序计算 SHA-256 缓存键，相同候选序列可跨搜索复用。
+- 客户端展示搜索候选时需调用新工具；卡片序号对应组装结果的 `data.items`。
 
 ## 功能
 
-- 通过统一搜索查找干员、召唤物、皮肤、材料、关卡、敌人、集成战略藏品、剧目、骰子、密文板、构想、通宝和零件
+- 通过统一搜索查找干员、召唤物、皮肤、材料、关卡、敌人、集成战略藏品、剧目、骰子、密文板、构想、通宝、零件、卫戍协议盟约与策略
 - 返回结构化数据，并为适合展示的内容生成图片卡片
 - 通过 Streamable HTTP 提供 MCP 服务，可接入支持远程 MCP 的客户端
 - 提供 CLI、Docker 和 Helm 三种使用方式
 - 支持资源首次初始化、后台更新和版本查询
 
-当前提供 14 个 MCP 工具：
+当前提供 17 个 MCP 工具：
 
 | 工具 | 用途 |
 | --- | --- |
-| `search` | 统一搜索入口，支持每小时同步的干员、敌人和材料常用别名；返回资源 ID 和真实类型，多候选时附带按类型展示的选择卡 |
+| `search` | 统一搜索入口，支持每小时同步的干员、敌人和材料常用别名；返回资源 ID 和真实类型，由 agent 根据上下文筛选候选 |
+| `build_search_card` | 将筛选后的候选 ID 按传入顺序组装为分类选择卡 |
 | `get_operator_basic_data` | 查询干员详情和干员卡片 |
 | `get_operator_skill` | 查询干员完整技能列表及所有等级数据 |
 | `get_operator_material` | 查询干员培养材料和材料卡片 |
@@ -32,6 +65,8 @@ AmiyaBot MCP Server 是面向《明日方舟》数据查询的 MCP 服务。它�
 | `recruit_with_tag` | 根据公开招募标签查询可招募干员组合 |
 | `get_integrated_strategy_collectible_detail` | 兼容旧客户端，按唯一 ID 查询集成战略藏品详情和卡片 |
 | `get_integrated_strategy_item_detail` | 查询集成战略藏品、剧目、骰子、密文板、构想、通宝或零件详情和卡片 |
+| `get_autochess_bond_detail` | 查询当期卫戍协议盟约效果、所属棋子和展示卡 |
+| `get_autochess_strategy_detail` | 查询当期卫戍协议策略技能、解锁条件和展示卡 |
 | `get_glossary` | 查询游戏术语及计算公式 |
 
 除术语查询外，建议先调用 `search`，再将返回的 ID 传给对应的详情工具。
@@ -41,10 +76,14 @@ AmiyaBot MCP Server 是面向《明日方舟》数据查询的 MCP 服务。它�
 对应的干员、敌人或材料，并额外返回 `from_alias` 表示实际命中的别名。
 同步失败时继续使用上一次成功的内存快照，不影响正式名称搜索。
 
-统一搜索存在多个候选时会按类型生成选择卡，图片中的序号与结构化
-`items` 顺序一致。选择卡使用全部有序结果 ID 的 SHA-256 作为缓存键，
-因此返回相同候选和顺序的别名查询可以复用卡片；缓存按条目数和字节数
-双重限制执行 LRU 淘汰。
+统一搜索只返回候选数据，不自动生成选择卡。agent 应根据用户问题和对话
+上下文排除明显无关的模糊匹配；需要展示候选或让用户选择时，调用
+`build_search_card(ids=[...])` 并展示返回的 `card_image_url`。
+上下文已能确定唯一目标时可直接查询详情，无相关候选时应调整关键词或说明未找到。
+组装工具接受 1~20 个不重复 ID，图片中的序号从 1 开始，与组装结果的
+`data.items` 顺序一致。选择卡使用选中 ID 按传入顺序编码为 JSON 数组后的
+SHA-256 作为缓存键，不包含搜索词；相同 ID 和顺序可跨搜索复用卡片，
+顺序不同则生成不同卡片。缓存保留内容指纹校验，并按条目数和字节数执行 LRU 淘汰。
 
 ## 运行 MCP 服务
 
@@ -52,7 +91,7 @@ AmiyaBot MCP Server 是面向《明日方舟》数据查询的 MCP 服务。它�
 
 ### Docker（推荐）
 
-准备一个持久化目录并启动 1.0.8：
+准备一个持久化目录并启动 1.1.3：
 
 ```bash
 mkdir -p ./amiyabot-resources
@@ -61,7 +100,7 @@ docker run -d \
   --name amiyabot-mcp \
   -p 9000:9000 \
   -v "$(pwd)/amiyabot-resources:/app/resources" \
-  hsyhhssyy/amiyabot-mcp:v1.0.8
+  hsyhhssyy/amiyabot-mcp:v1.1.3
 ```
 
 首次启动时，容器会自动把游戏资源下载到挂载目录；所需时间取决于网络和磁盘性能。建议为资源、缓存和日志预留至少 20 GiB 空间。
@@ -90,13 +129,13 @@ ingress:
     secretName: amiyabot-example-tls
 ```
 
-安装 1.0.8：
+安装 1.1.3：
 
 ```bash
 helm repo add amiyabot https://AmiyaBot.github.io/Amiya-Bot-mcp-server
 helm repo update
 helm upgrade --install amiyabot-mcp amiyabot/amiyabot-mcp \
-  --version 1.0.8 \
+  --version 1.1.3 \
   -f values.yaml
 ```
 
@@ -110,11 +149,11 @@ Chart 默认创建 PVC 并将其挂载到 `/app/resources`。已有 PVC 可以�
 
 #### 一键安装
 
-下面的命令会将 1.0.8 安装到 `~/.local/share/amiyabot-cli/venv`，并在 `~/.local/bin` 创建 `amiyabot-cli`：
+下面的命令会将 1.1.3 安装到 `~/.local/share/amiyabot-cli/venv`，并在 `~/.local/bin` 创建 `amiyabot-cli`：
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/AmiyaBot/Amiya-Bot-mcp-server/v1.0.8/install.sh \
-  | AMIYABOT_PIP_SOURCE="git+https://github.com/AmiyaBot/Amiya-Bot-mcp-server.git@v1.0.8" sh
+curl -fsSL https://raw.githubusercontent.com/AmiyaBot/Amiya-Bot-mcp-server/v1.1.3/install.sh \
+  | AMIYABOT_PIP_SOURCE="git+https://github.com/AmiyaBot/Amiya-Bot-mcp-server.git@v1.1.3" sh
 ```
 
 如果 `~/.local/bin` 不在 `PATH` 中，安装脚本会显示需要加入 shell 配置的内容。
@@ -122,14 +161,14 @@ curl -fsSL https://raw.githubusercontent.com/AmiyaBot/Amiya-Bot-mcp-server/v1.0.
 不需要图片渲染时，可以跳过 Chromium 安装：
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/AmiyaBot/Amiya-Bot-mcp-server/v1.0.8/install.sh \
-  | AMIYABOT_PIP_SOURCE="git+https://github.com/AmiyaBot/Amiya-Bot-mcp-server.git@v1.0.8" sh -s -- --no-playwright
+curl -fsSL https://raw.githubusercontent.com/AmiyaBot/Amiya-Bot-mcp-server/v1.1.3/install.sh \
+  | AMIYABOT_PIP_SOURCE="git+https://github.com/AmiyaBot/Amiya-Bot-mcp-server.git@v1.1.3" sh -s -- --no-playwright
 ```
 
 #### 从源码安装
 
 ```bash
-git clone --branch v1.0.8 --depth 1 https://github.com/AmiyaBot/Amiya-Bot-mcp-server.git
+git clone --branch v1.1.3 --depth 1 https://github.com/AmiyaBot/Amiya-Bot-mcp-server.git
 cd Amiya-Bot-mcp-server
 
 python3 -m venv .venv
@@ -177,10 +216,25 @@ Linux 全局配置默认位于 `~/.config/amiyabot-cli/config.json`；设置了 
 | `ResourcePath` | 游戏资源、缓存和日志所在目录 |
 | `GameDataRepo` | 资源仓库地址 |
 | `McpDnsRebindingProtectionEnabled` | 是否启用 MCP DNS rebinding protection |
+| `PortraitAttributeCardEnabled` | 竖屏属性卡开关，默认 `false`；供支持竖屏排版的元素选择布局，`false` 表示使用旧版。已接入干员基础信息卡，其他卡片保持原布局 |
 | `RemoteAssetDownloadConcurrency` | PRTS 等远程素材下载任务共享的最大并发数，默认 `3` |
 | `SearchCardCacheMaxEntries` | 统一搜索选择卡最多缓存的结果集合数，默认 `128` |
 | `SearchCardCacheMaxBytes` | 统一搜索选择卡缓存的总字节上限，默认 `268435456`（256 MiB） |
 | `SearchCardCacheMaxEntryBytes` | 单个统一搜索选择卡缓存目录的字节上限，默认 `16777216`（16 MiB） |
+
+新版干员角色卡优先使用游戏精英化映射中的精二默认立绘，映射或图片索引缺失时回退初始默认立绘，不使用商店或活动时装兜底。此规则仅作用于新版角色卡，旧版及其他卡片沿用原有立绘选择。
+
+各模块通过应用上下文的 `context.cfg.PortraitAttributeCardEnabled` 查询开关；接收 `Config` 的模块直接读取 `cfg.PortraitAttributeCardEnabled`。应用入口使用 `src.app.config.load_from_disk()` 加载合并后的配置并共享给各模块，业务模块无需重复读文件。配置在启动时加载，修改后需重启进程。
+
+例如，在全局配置文件中关闭竖屏属性卡：
+
+```json
+{
+  "PortraitAttributeCardEnabled": false
+}
+```
+
+Helm 部署对应 `config.portraitAttributeCardEnabled`，默认 `false`。后续新增全局配置项时，统一在 `src/app/config.py` 的 `Config`、`CONFIG_FIELDS` 和加载逻辑中声明，并同步内置配置与部署配置。
 
 需要下载远程素材的任务应复用应用上下文中的下载管理器；单个请求可以独立设置超时、响应大小、允许主机和内容类型，所有请求共同受上述并发数限制：
 
@@ -226,7 +280,7 @@ docker run -d \
   -p 9000:9000 \
   -v "$(pwd)/amiyabot-resources:/app/resources" \
   -v "$(pwd)/config.json:/app/config.json:ro" \
-  hsyhhssyy/amiyabot-mcp:v1.0.8
+  hsyhhssyy/amiyabot-mcp:v1.1.3
 ```
 
 ## 图片与静态资源接口

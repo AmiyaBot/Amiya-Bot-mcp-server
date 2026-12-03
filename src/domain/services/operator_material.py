@@ -15,6 +15,7 @@ from pathlib import Path
 
 from src.app.context import AppContext, get_bundle_resource_root
 from src.domain.models.generic import GoldCost, MaterialCost
+from src.data.models.bundle import DataBundle
 from src.domain.models.operator import Operator
 from src.domain.services.operator import build_skill_icon_data
 from src.domain.types import QueryResult
@@ -229,9 +230,12 @@ def _collect_material_icon_ids(*groups_lists) -> set[str]:
     return icon_ids
 
 
-def build_operator_material_query_result(ctx: AppContext, op: Operator) -> QueryResult:
+def build_operator_material_query_result(
+    ctx: AppContext, op: Operator, *, bundle: DataBundle | None = None
+) -> QueryResult:
     """基于已解析的 Operator 构建材料 QueryResult，不做名称搜索。"""
-    bundle = ctx.data_repository.get_bundle()
+    if bundle is None:
+        bundle = ctx.data_repository.get_bundle()
     lookup = build_item_lookup(bundle.tables)
 
     evolve_groups = build_evolve_groups(op, lookup)

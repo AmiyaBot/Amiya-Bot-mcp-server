@@ -28,6 +28,7 @@ test/
 !tests/test_skill_template.py
 !tests/test_operator_skill_levels.py
 !tests/test_mcp_streamable_http.py
+!tests/test_recruit_queries.py
 !tests/test_data_repository_refresh.py
 !tests/test_integrated_strategy_collectible.py
 !tests/test_remote_download_manager.py
@@ -36,6 +37,7 @@ test/
 !tests/test_resource_releases.py
 !tests/test_static_media.py
 !tests/test_image_transform.py
+!tests/test_autochess.py
 
 # CLI/Web 运行产物
 data/local/command-service.log
@@ -45,3 +47,7 @@ data/local/resource-update.lock
 .nfs*
 
 .temp/
+
+!tests/test_config.py
+!tests/test_operator_portrait.py
+!tests/test_operator_portrait_skin.py

@@ -1,0 +1,1222 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>罗德岛数据文献馆</title>
+</head>
+<body>
+{% autoescape true %}
+{% macro elite_stage(value) -%}
+  {{ {'精英零':'精英阶段0','精英一':'精英阶段1','精英二':'精英阶段2','精英0':'精英阶段0','精英1':'精英阶段1','精英2':'精英阶段2',0:'精英阶段0',1:'精英阶段1',2:'精英阶段2'}.get(value, value) }}
+{%- endmacro %}
+{% macro stat_rows(attributes) %}
+  <div class="metrics">
+    {% for label, value in attributes.items() %}
+      <div class="metric">
+        {{ label }}
+        <b>
+          {%- if value is mapping -%}
+            {%- set bonus = value.get('满信赖加成') or 0 -%}
+            {{- '%g'|format(value.精英满级) -}}
+            {%- if bonus %}<span class="stat-trust-bonus">{{ '%+g'|format(bonus) }}</span>{% endif -%}
+            {{- value.单位|default('', true) -}}
+          {%- else -%}
+            {{- value -}}
+          {%- endif -%}
+        </b>
+      </div>
+    {% endfor %}
+  </div>
+{% endmacro %}
+{% macro attack_grid(range_text, label) %}
+  <div class="attack-grid" role="img" aria-label="{{ label }}，实心格为单位位置">
+    {% for line in (range_text|default('', true)).splitlines() %}
+      <div class="attack-grid-row">
+        {% for cell in line %}
+          <span class="attack-cell{% if cell == '■' %} origin{% elif cell != '□' %} empty{% endif %}"></span>
+        {% endfor %}
+      </div>
+    {% endfor %}
+  </div>
+{% endmacro %}
+{% macro range_change(before, after) %}
+  {% set base = before|default('', true)|trim('\r\n') %}
+  {% set active = after|default('', true)|trim('\r\n') %}
+  {% if '■' in active and active != base %}
+    <div class="token-skill-range">
+      {{ attack_grid(active, '装置技能范围') }}
+    </div>
+  {% endif %}
+{% endmacro %}
+<div id="dossier-layout-lab">
+<article id="rhodes-dense" lang="zh-CN">
+<style>
+html, body { margin: 0; background: #070c11; }
+{% if template_font_url %}
+@font-face { font-family: Harmony; src: url("{{ template_font_url }}") format("truetype"); }
+{% endif %}
+#rhodes-dense .potential-icon-badge { display: inline-grid; place-items: center; vertical-align: middle; }
+#rhodes-dense .potential-icon-badge > * { grid-area: 1 / 1; }
+#rhodes-dense .potential-icon-badge b { z-index: 1; color: #fff; font: 700 calc(var(--icon-size) * .45)/1 Menlo, monospace; text-shadow: 0 0 2px #040a11; }
+#rhodes-dense{box-sizing:border-box;max-width:860px;margin:auto;background:#f9f8f3;color:#222c2e;font:17px/1.5 "PingFang SC",sans-serif;padding:24px 28px;font-variant-numeric:tabular-nums}
+#rhodes-dense *{box-sizing:border-box}#rhodes-dense :is(h1,h2,h3,p,pre){margin:0}
+#rhodes-dense header,#rhodes-dense footer{display:flex;justify-content:space-between;gap:12px;border-bottom:2px solid #233e42;padding-bottom:8px;font-weight:650;color:#25484a}
+#rhodes-dense .hero{display:grid;grid-template-columns:38% 1fr;gap:20px;margin:16px 0}
+#rhodes-dense .art{background:linear-gradient(155deg,#c4d9d8,#e9efea 55%,#acc6c4);display:grid;place-items:center;min-height:270px}
+#rhodes-dense .art img{width:100%;height:100%;max-height:420px;object-fit:contain}
+#rhodes-dense h1{font:750 46px/1.25 "PingFang SC",sans-serif}#rhodes-dense h1 span{font:italic 24px Georgia;color:#526964}
+#rhodes-dense h2{font-size:21px;color:#204948;padding:5px 0;border-bottom:2px solid #668785;margin:10px 0 6px}#rhodes-dense h3{font-size:18px;margin:4px 0}
+#rhodes-dense .stars{color:#855416;letter-spacing:2px}#rhodes-dense .sub{color:#516462;font-size:15px}
+#rhodes-dense .metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin:6px 0}#rhodes-dense .metric{background:#e6ece7;padding:4px 7px;font-size:14px}#rhodes-dense .metric b{display:block;font-size:21px;line-height:1.25}
+#rhodes-dense .range{display:flex;align-items:center;gap:12px;margin-top:5px}#rhodes-dense pre{font:13px/1 monospace;color:#356862}
+#rhodes-dense .row{display:grid;grid-template-columns:minmax(138px,26%) 1fr;gap:12px;border-bottom:1px solid #c7d2cc;padding:6px 0}
+#rhodes-dense .two{display:grid;grid-template-columns:1fr 1fr;gap:20px}#rhodes-dense .item{margin:5px 0}#rhodes-dense .accent{color:#335e5b;font-weight:650}
+#rhodes-dense footer{border:0;border-top:1px solid #829d99;margin-top:14px;padding:7px 0 0;font-size:13px}
+@media(max-width:580px){ #rhodes-dense{font-size:15px;padding:12px}#rhodes-dense .hero{gap:9px;grid-template-columns:34% 1fr}#rhodes-dense h1{font-size:30px}#rhodes-dense h1 span{font-size:17px}#rhodes-dense .metrics{gap:2px}#rhodes-dense .metric{font-size:11px;padding:3px}#rhodes-dense .metric b{font-size:15px}#rhodes-dense .two{grid-template-columns:1fr;gap:0}#rhodes-dense .row{grid-template-columns:minmax(76px,26%) 1fr;gap:6px}}
+.ic{vertical-align:middle;object-fit:contain;margin-right:5px}.part{display:inline-flex;align-items:center;margin:2px 6px 2px 0;font-size:14px}.gear{display:flex;gap:16px;align-items:center;flex-wrap:wrap;background:#e7edeb;padding:10px}.gear strong{font-size:30px}.gear figure{margin:0;text-align:center}#rhodes-dense{background:#070c11;color:#e7edf1;border-top:8px solid #83d6ed;padding:22px 30px 20px;font-family:"Harmony","PingFang SC",sans-serif}
+#rhodes-dense header{align-items:center;color:#f2f6f8;border-bottom:1px solid #5b7788;padding:0 0 11px}
+#rhodes-dense header span:first-child{font-size:20px;letter-spacing:.08em}
+#rhodes-dense header span:first-child::before{content:"RHODES ISLAND";display:block;color:#83d6ed;font:700 11px/1.2 Menlo,monospace;letter-spacing:.19em;margin-bottom:4px}
+#rhodes-dense header span:last-child{font:600 15px Menlo,"PingFang SC",sans-serif;color:#a8becd}
+#rhodes-dense .hero{grid-template-columns:39% 1fr;gap:24px;margin:18px 0 15px}
+#rhodes-dense .art{position:relative;background-color:#101b23;background-image:linear-gradient(90deg,#9bbcd90a 1px,transparent 1px),linear-gradient(#9bbcd90a 1px,transparent 1px),linear-gradient(145deg,#1b2e3b,#0d151c 72%);background-size:24px 24px,24px 24px,100% 100%;border:1px solid #577082;clip-path:polygon(0 0,100% 0,100% calc(100% - 18px),calc(100% - 18px) 100%,0 100%)}
+#rhodes-dense .art::after{content:attr(data-caption);position:absolute;left:9px;bottom:9px;padding:3px 7px;background:#070c11df;color:#d2edf5;letter-spacing:.1em;font:11px Menlo,monospace}
+#rhodes-dense .art img{height:95%;max-height:460px;filter:drop-shadow(0 6px 10px #080e1480)}
+#rhodes-dense h1{color:#fff;font-weight:800;font-size:49px;letter-spacing:.025em}
+#rhodes-dense h1 span{display:block;color:#83d6ed;font:600 17px/1.4 Menlo,monospace;letter-spacing:.15em;text-transform:uppercase;margin-bottom:5px}
+#rhodes-dense .stars{color:#e7bd72}
+#rhodes-dense h2{margin-top:17px;padding:5px 12px 5px 14px;background:linear-gradient(90deg,#172833,#0d151c 75%);border-left:4px solid #83d6ed;border-bottom:1px solid #283943;color:#e7edf1;letter-spacing:.06em;font-size:20px}
+#rhodes-dense .hero h2{margin-top:9px}
+#rhodes-dense .sub{color:#adbfca}
+#rhodes-dense .range pre,#rhodes-dense .accent{color:#83d6ed}
+#rhodes-dense .metrics{gap:2px}
+#rhodes-dense .metric{background:#121e27;color:#adbfca;padding:4px 9px}
+#rhodes-dense .metric b{font:650 23px/1.25 Menlo,"PingFang SC",sans-serif;color:#fff}
+#rhodes-dense .gear{background:#121e27;border-left:2px solid #67a9c4}
+#rhodes-dense .row{border-color:#283943;padding-block:8px}
+#rhodes-dense .row>strong{color:#83d6ed}
+#rhodes-dense .part{background:#22303a;border-radius:2px;padding:1px 6px 1px 2px}
+#rhodes-dense figure{background:#0d151c;padding:4px}
+#rhodes-dense figcaption{color:#d5e2e9}
+#rhodes-dense footer{color:#aabecb;border-color:#283943}
+
+#rhodes-dense .protocol{background:linear-gradient(105deg,#182b2d,#20353a);border:1px solid #507b75;border-left:3px solid #82c8b2;padding:5px 13px;color:#eef4f1}
+.protocol-head,.bond,.price{display:flex;align-items:center;gap:7px}
+.protocol-head{gap:9px;padding:2px 0 8px}
+.bond{border:1px solid #4c6466;padding:2px 8px}
+.protocol .rank{margin-left:auto;color:#e7bd72;font:bold 25px Georgia}
+.protocol .price{color:#e7bd72;margin-left:10px}
+.protocol .effect{display:grid;grid-template-columns:15% 1fr;padding:8px 0;border-top:1px solid #435754}
+.protocol .effect span:first-child{color:#9ac7ba}
+#rhodes-dense h3:has(.module-art){display:flex;align-items:center;gap:14px;background:#20313c;padding:6px 12px;margin:12px 0 4px;border-left:3px solid #83d6ed} .module-art{width:88px;height:88px;object-fit:contain}.module-art~small{color:#a5bdc9}.modarchive{background:#070c11;color:#e7edf1;padding:2px 0 10px}.modarchive h2 small{float:right;color:#9dc3d4;font:11px/30px Menlo,monospace;letter-spacing:.1em}.modunit{border:1px solid #283943;margin:12px 0 16px;background:#0d151c}.modhead{display:flex;align-items:center;gap:12px;background:#172733;border-left:4px solid #6ad4f3;padding:8px 12px}.modhead strong{font-size:22px}.modhead code{background:#112735;border:1px solid #528299;color:#83d6ed;font-size:13px;padding:1px 6px}.modhead span{margin-left:auto;color:#adbfca;font-size:14px}.modbrief{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr) auto;align-items:start;gap:14px;padding:14px;font-size:14px}.modbrief:has(>.record:first-child){grid-template-columns:1fr auto}.record{white-space:pre-line;color:#cedae2}.modarchive h4{color:#83d6ed;font-size:15px;margin:0 0 4px}.modbrief .module-art{align-self:center;background:#121e27;border:1px solid #3a5464}.levels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:0 8px 8px}.level{background:#121e27;padding:9px;border-top:2px solid #5eacce;font-size:14px}.level h4{margin-top:10px}.level p+p{margin-top:5px!important}.lv{font:600 18px Menlo,monospace;color:#a0e6fc}.lv small{float:right;font:12px/22px sans-serif;color:#c4d3de}.statline{display:flex;justify-content:space-between}.statline b{color:#83d6ed}.costs{display:flex;flex-wrap:wrap;gap:6px}.costs div{display:grid;justify-items:center;max-width:70px}.costs b{font:12px Menlo,monospace}.costs small{font-size:12px;text-align:center;color:#c4d3de}
+#rhodes-dense .mastery-compact table{border-collapse:collapse;table-layout:fixed;width:100%;background:#0d151c;font-size:14px}
+.mastery-compact .skill-col{width:22%}
+.mastery-compact :is(th,td){border:1px solid #283943;padding:5px 8px;text-align:left}
+.mastery-compact thead{background:#172733;color:#83d6ed}
+.mastery-compact tbody th{font-weight:650}
+.mastery-compact th .ic{width:28px;height:28px;margin-right:5px}
+.mastery-items{display:flex;justify-content:flex-start;gap:7px;flex-wrap:wrap;align-items:center}
+.mastery-item{display:inline-flex;align-items:center;white-space:nowrap;gap:1px}
+.mastery-item .ic{width:29px;height:29px;margin:0}
+.mastery-item b{font:600 12px/1 Menlo,monospace;color:#e2f4fa}
+
+#rhodes-dense .mastery-compact tbody th{color:#e7edf1}
+
+#rhodes-dense .training-grid{display:grid;gap:3px;margin-top:3px}
+#rhodes-dense .elite-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+#rhodes-dense .level-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+#rhodes-dense .training-cell{display:flex;align-items:center;gap:9px;padding:5px 7px;background:#1e2c37;border:1px solid #283943}
+#rhodes-dense .training-cell>b{font-size:13px;color:#83d6ed;white-space:nowrap}
+#rhodes-dense .training-cell>b .ic{width:24px;height:24px}
+#rhodes-dense .training-cell .mastery-items{gap:4px}
+#rhodes-dense .training-cell .mastery-item .ic{width:25px;height:25px}
+
+#rhodes-dense .token-data{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:24px}
+#rhodes-dense .token-range{align-self:center}
+#rhodes-dense .token-tile{width:18px;height:18px;background:#83d6ed;border:1px solid #e2f4fa;margin:6px auto}
+#rhodes-dense .tactical-token .gear{flex-wrap:nowrap}
+#rhodes-dense .tactical-token .gear > img{flex:none}
+#rhodes-dense .token-content{flex:1;min-width:0;overflow-wrap:anywhere}
+#rhodes-dense .token-skill{margin-top:4px}
+#rhodes-dense .token-skill strong{font-size:inherit;color:#83d6ed}
+#rhodes-dense .token-skill-range{margin-inline-start:auto;align-self:center}
+#rhodes-dense{--panel:#0d151c;--cell:#121e27;--line:#283943;--cyan:#83d6ed;--muted:#adbfca}
+#rhodes-dense h2{margin:16px 0 4px;padding:6px 11px;border-left:4px solid #83d6ed}
+#rhodes-dense .hero h2{margin-top:9px}
+#rhodes-dense .dossier-panel,#rhodes-dense .protocol,#rhodes-dense .modunit{background:var(--panel);border:1px solid var(--line)}
+#rhodes-dense .dossier-panel{padding:8px 12px}
+#rhodes-dense .dossier-panel>.row:last-child{border-bottom:0}
+#rhodes-dense .dossier-panel :is(h3,.metric-label){color:var(--cyan)}
+#rhodes-dense .dossier-panel h3{margin:7px 0 3px}
+#rhodes-dense .dossier-panel h3:first-child{margin-top:0}
+#rhodes-dense .dossier-panel .row{padding:8px 0}
+#rhodes-dense .dossier-panel .row>div:first-child .ic{float:left;margin-right:9px}
+#rhodes-dense .dossier-panel .row .sub{color:var(--muted)}
+#rhodes-dense .hero .metrics{gap:4px}
+#rhodes-dense .hero .metric,#rhodes-dense .training-cell,#rhodes-dense .level{background:var(--cell)}
+#rhodes-dense .hero .dossier-panel>.sub:last-child{margin-top:6px}
+#rhodes-dense .protocol .effect,#rhodes-dense .protocol .bond{border-color:var(--line)}
+#rhodes-dense .protocol .effect span:first-child{color:var(--cyan)}
+#rhodes-dense .modhead,#rhodes-dense .mastery-compact thead{background:#172833}
+#rhodes-dense .modarchive{padding:0}
+#rhodes-dense .modunit{margin:4px 0 8px}
+#rhodes-dense .dossier-panel.skin-gallery{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;border-left:1px solid var(--line)}
+#rhodes-dense .skin-gallery figure{background:var(--cell);padding:6px}
+#rhodes-dense .skin-gallery figure img{margin-right:0}
+#rhodes-dense footer{margin-top:15px}
+
+#rhodes-dense .potential-panel{margin-top:8px;padding-top:6px;border-top:1px solid #283943}
+#rhodes-dense .potential-panel h3{font-size:14px;margin:0 0 4px}
+#rhodes-dense .potential-grid{display:flex;gap:4px;flex-wrap:wrap}
+#rhodes-dense .potential-cell{background:#121e27;border:1px solid #283943;padding:1px 4px;white-space:nowrap;font-size:11px}
+#rhodes-dense .potential-cell b{color:#adbfca;font-size:11px}
+#rhodes-dense .potential-cell strong{color:#83d6ed;font-size:11px}
+#rhodes-dense .dossier-entry + .dossier-entry{border-top:1px solid #283943;margin-top:7px;padding-top:7px}
+#rhodes-dense .attack-grid{display:grid;gap:0;flex:none;padding:1px 0 0 1px}
+#rhodes-dense .attack-grid-row{display:flex;gap:0}
+#rhodes-dense .attack-cell{box-sizing:border-box;width:11px;height:11px;border:1px solid #83d6ed;margin:-1px 0 0 -1px}
+#rhodes-dense .attack-cell.origin{background:#83d6ed}
+#rhodes-dense .attack-cell.empty{visibility:hidden}
+
+#rhodes-dense .hero{position:relative;isolation:isolate}
+#rhodes-dense .hero::before{content:"";position:absolute;z-index:-1;inset:0 0 0 39%;background:url({{ emblem|default('') }}) right 13px center / min(95%,420px) auto no-repeat;opacity:.08;filter:brightness(0) invert(.8) sepia(.22) saturate(2) hue-rotate(151deg);pointer-events:none}
+#rhodes-dense .hero .dossier-panel{background:#0d151ccf}
+#rhodes-dense .hero .metric{background:#121e27ba}
+
+#rhodes-dense .record-identity{display:grid;grid-template-columns:.8fr 1.8fr .8fr .5fr 1fr;gap:5px}
+#rhodes-dense .record-identity div{background:#121e27;padding:5px 8px}
+#rhodes-dense .record-identity small{display:block;color:#adbfca;font-size:12px}
+#rhodes-dense .record-identity b{color:#e7edf1;font-size:15px}
+#rhodes-dense .record-line{display:grid;grid-template-columns:92px 1fr;align-items:start;gap:6px;border-top:1px solid #283943;margin-top:8px;padding-top:8px;font-size:14px}
+#rhodes-dense .record-line h3{margin:0;font-size:14px}
+#rhodes-dense .record-line .sub{font-size:13px;margin-top:3px}
+#rhodes-dense .costs div>span{display:flex;align-items:center;white-space:nowrap}
+
+#rhodes-dense {
+  --grid-line: #83d6ed08;
+  --grid-diagonal: #83d6ed08;
+  background-image:
+    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(var(--grid-line) 1px, transparent 1px),
+    linear-gradient(45deg, transparent 49%, var(--grid-diagonal) 49%, var(--grid-diagonal) 51%, transparent 51%),
+    linear-gradient(-45deg, transparent 49%, var(--grid-diagonal) 49%, var(--grid-diagonal) 51%, transparent 51%);
+  background-size: 30px 30px;
+}
+
+
+  #dossier-layout-lab {
+    --control-surface: #0d151c;
+    --control-rule: #283943;
+    --control-ink: #e7edf1;
+    --control-accent: #83d6ed;
+    --section-gap: 16px;
+    display: grid;
+    gap: 10px;
+    min-width: 0;
+  }
+  #dossier-layout-lab .layout-controls {
+    display: flex;
+    justify-content: flex-end;
+    padding: 9px 12px;
+    background: var(--control-surface);
+    border: 1px solid var(--control-rule);
+    color: var(--control-ink);
+    font: 14px/1.4 "PingFang SC", system-ui, sans-serif;
+    color-scheme: dark;
+  }
+  #dossier-layout-lab .layout-controls label { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; }
+  #dossier-layout-lab .layout-controls label > span { color: var(--control-accent); font-weight: 600; }
+  #dossier-layout-lab .layout-controls select {
+    min-width: 0;
+    min-height: 34px;
+    padding: 4px 6px;
+    border: 1px solid var(--control-rule);
+    border-radius: 2px;
+    background: #121e27;
+    color: var(--control-ink);
+    font: inherit;
+  }
+  #dossier-layout-lab [hidden] { display: none !important; }
+  #dossier-layout-lab #rhodes-dense { width: 100%; min-width: 0; margin: 0; color-scheme: dark; }
+  #dossier-layout-lab #rhodes-dense h2 { margin-top: var(--section-gap); }
+  #dossier-layout-lab #rhodes-dense .hero h2 { margin-top: 9px; }
+  #dossier-layout-lab #rhodes-dense .hero { grid-template-columns: minmax(0, 39%) minmax(0, 1fr); }
+  #dossier-layout-lab #rhodes-dense .two {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  #dossier-layout-lab #rhodes-dense .stat-trust-bonus { color: var(--control-accent); }
+  #dossier-layout-lab #rhodes-dense .potential-section .potential-grid { gap: 5px 8px; }
+  #dossier-layout-lab #rhodes-dense .potential-section .potential-cell {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 6px;
+    padding: 2px 6px;
+    white-space: normal;
+  }
+  #dossier-layout-lab #rhodes-dense .potential-section .potential-cell strong { font-size: 13px; }
+  #dossier-layout-lab #rhodes-dense .potential-icon {
+    object-fit: contain;
+    vertical-align: text-bottom;
+  }
+  #dossier-layout-lab #rhodes-dense .potential-fallback {
+    display: inline-grid;
+    place-items: center;
+    min-width: 18px;
+    min-height: 18px;
+    border: 1px solid var(--control-accent);
+    color: var(--control-accent);
+    font: 600 12px/1 Menlo, monospace;
+  }
+  #dossier-layout-lab #rhodes-dense .record-comparison {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 14px;
+    margin: 0;
+  }
+  #dossier-layout-lab #rhodes-dense .record-field {
+    display: grid;
+    grid-template-columns: 5.5em minmax(0, 1fr);
+    gap: 6px;
+    align-items: baseline;
+    padding: 6px 2px;
+    border-bottom: 1px solid var(--control-rule);
+    font-size: 14px;
+  }
+  #dossier-layout-lab #rhodes-dense .record-field:last-child { border-bottom: 0; }
+  #dossier-layout-lab #rhodes-dense .record-field dt { color: #adbfca; }
+  #dossier-layout-lab #rhodes-dense .record-field dd {
+    min-width: 0;
+    margin: 0;
+    color: var(--control-ink);
+    font-weight: 600;
+    text-align: right;
+    overflow-wrap: anywhere;
+  }
+  #dossier-layout-lab #rhodes-dense .record-wide { grid-column: 1 / -1; align-items: start; }
+  #dossier-layout-lab #rhodes-dense .record-wide dd { font-weight: 400; text-align: left; }
+  #dossier-layout-lab #rhodes-dense .record-wide dd .sub { font-size: inherit; }
+  #dossier-layout-lab #rhodes-dense .record-token,
+  #dossier-layout-lab #rhodes-dense .record-voices { display: flex; align-items: center; gap: 4px 12px; }
+  #dossier-layout-lab #rhodes-dense .record-voices { flex-wrap: wrap; }
+  #dossier-layout-lab #rhodes-dense .record-token img { flex: none; width: 30px; height: 30px; margin: 0; }
+  #dossier-layout-lab #rhodes-dense .skill-card {
+    display: grid;
+    grid-template-columns: 100px minmax(0, 1fr);
+    gap: 12px;
+    align-items: start;
+    margin-top: 5px;
+    padding: 10px 12px;
+    background: var(--control-surface);
+    border: 1px solid var(--control-rule);
+  }
+  #dossier-layout-lab #rhodes-dense .skill-card.with-range {
+    grid-template-columns: 100px minmax(0, 1fr) auto;
+  }
+  #dossier-layout-lab #rhodes-dense .skill-identity {
+    display: grid;
+    justify-items: center;
+    gap: 5px;
+    text-align: center;
+  }
+  #dossier-layout-lab #rhodes-dense .skill-identity .ic {
+    width: 56px;
+    height: 56px;
+    margin: 0;
+  }
+  #dossier-layout-lab #rhodes-dense .skill-identity h3 {
+    font-size: 15px;
+    line-height: 1.35;
+    margin: 0;
+  }
+  #dossier-layout-lab #rhodes-dense .skill-level { font-size: 12px; color: #adbfca; }
+  #dossier-layout-lab #rhodes-dense .skill-body {
+    display: grid;
+    gap: 3px;
+    min-width: 0;
+    font-size: 15px;
+    overflow-wrap: anywhere;
+  }
+  #dossier-layout-lab #rhodes-dense .skill-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-bottom: 3px;
+  }
+  #dossier-layout-lab #rhodes-dense .skill-tags span {
+    padding: 2px 6px;
+    background: #182732;
+    color: #e7edf1;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  #dossier-layout-lab #rhodes-dense .skill-tags .skill-recovery {
+    background: #1a323c;
+    color: var(--control-accent);
+  }
+  #dossier-layout-lab #rhodes-dense .skill-range {
+    display: flex;
+    justify-content: center;
+    align-self: center;
+    padding-left: 4px;
+  }
+  #dossier-layout-lab #rhodes-dense .metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 12px;
+  }
+  #dossier-layout-lab #rhodes-dense .metric {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px;
+    align-items: baseline;
+    padding: 5px 2px;
+    background: transparent;
+    border-bottom: 1px solid var(--control-rule);
+    font-size: 12px;
+  }
+  #dossier-layout-lab #rhodes-dense .metric b { font-size: 17px; white-space: nowrap; }
+  #dossier-layout-lab #rhodes-dense .material-table {
+    background: var(--control-surface);
+    border: 1px solid var(--control-rule);
+  }
+  #dossier-layout-lab #rhodes-dense .promotion-table {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #dossier-layout-lab #rhodes-dense .material-row {
+    display: grid;
+    grid-template-columns: 56px minmax(0, 1fr);
+    min-width: 0;
+  }
+  #dossier-layout-lab #rhodes-dense .material-row + .material-row { border-top: 1px solid var(--control-rule); }
+  #dossier-layout-lab #rhodes-dense .promotion-table .material-row { grid-template-columns: 76px minmax(0, 1fr); }
+  #dossier-layout-lab #rhodes-dense .promotion-table .material-row:only-child { grid-column: 1 / -1; }
+  #dossier-layout-lab #rhodes-dense .promotion-table .material-row + .material-row {
+    border-top: 0;
+    border-left: 1px solid var(--control-rule);
+  }
+  #dossier-layout-lab #rhodes-dense .material-stage {
+    display: grid;
+    gap: 1px;
+    align-content: center;
+    justify-items: center;
+    min-height: 46px;
+    padding: 3px 4px;
+    border-right: 1px solid var(--control-rule);
+    background: #121e27;
+    color: var(--control-accent);
+    font-size: 14px;
+    white-space: nowrap;
+  }
+  #dossier-layout-lab #rhodes-dense .material-stage small,
+  #dossier-layout-lab #rhodes-dense .material-subheading small { color: #adbfca; font-size: 12px; }
+  #dossier-layout-lab #rhodes-dense .material-stage .ic { width: 20px; height: 20px; margin: 0; }
+  #dossier-layout-lab #rhodes-dense .mastery-stage .ic { width: 24px; height: 24px; }
+  #dossier-layout-lab #rhodes-dense .material-items {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 7px;
+    padding: 5px 9px 7px;
+  }
+  #dossier-layout-lab #rhodes-dense .material-item {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 12px;
+  }
+  #dossier-layout-lab #rhodes-dense .material-item.has-image { min-width: 36px; }
+  #dossier-layout-lab #rhodes-dense .promotion-table .material-item.has-image { min-width: 40px; }
+  #dossier-layout-lab #rhodes-dense .material-item .ic { width: 34px; height: 34px; margin: 0; }
+  #dossier-layout-lab #rhodes-dense .material-item b {
+    color: #e7edf1;
+    font: 600 12px/1.3 Menlo, sans-serif;
+  }
+  #dossier-layout-lab #rhodes-dense .material-item.has-image b {
+    position: absolute;
+    bottom: -3px;
+    right: 0;
+    padding: 0 2px;
+    border-radius: 2px;
+    background: #141e27f2;
+  }
+  #dossier-layout-lab #rhodes-dense .material-subheading {
+    margin: 0;
+    padding: 4px 8px;
+    border-bottom: 1px solid var(--control-rule);
+    background: #172833;
+    color: #e7edf1;
+    font-size: 15px;
+    text-align: center;
+  }
+  #dossier-layout-lab #rhodes-dense .material-subheading:not(:first-child) { border-top: 1px solid var(--control-rule); }
+  #dossier-layout-lab #rhodes-dense .material-subheading small { margin-left: 7px; }
+  #dossier-layout-lab #rhodes-dense .skill-upgrade-grid,
+  #dossier-layout-lab #rhodes-dense .mastery-by-skill {
+    display: grid;
+    gap: 1px;
+    background: var(--control-rule);
+  }
+  #dossier-layout-lab #rhodes-dense .skill-upgrade-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #dossier-layout-lab #rhodes-dense .skill-upgrade-grid > .material-row { border-top: 0; }
+  #dossier-layout-lab #rhodes-dense :is(.skill-upgrade-grid > .material-row, .mastery-skill) { background: var(--control-surface); }
+  #dossier-layout-lab #rhodes-dense .mastery-by-skill { grid-template-columns: repeat(var(--mastery-count), minmax(0, 1fr)); }
+  #dossier-layout-lab #rhodes-dense .mastery-skill {
+    min-width: 0;
+    display: grid;
+    grid-template-rows: subgrid;
+    grid-row: span 4;
+    row-gap: 0;
+  }
+  #dossier-layout-lab #rhodes-dense .mastery-skill h4 {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    margin: 0;
+    padding: 5px 7px;
+    border-bottom: 1px solid var(--control-rule);
+    color: var(--control-accent);
+    font-size: 13px;
+  }
+  #dossier-layout-lab #rhodes-dense .mastery-skill h4 .ic { width: 22px; height: 22px; margin: 0; }
+  #dossier-layout-lab #rhodes-dense .modunit {
+    --module-stage-width: 42px;
+    --module-stats-width: 116px;
+    --module-column-gap: 12px;
+    --module-inset: 12px;
+    --module-label-width: calc(var(--module-stage-width) + var(--module-stats-width) + var(--module-column-gap));
+    overflow-wrap: anywhere;
+  }
+  #dossier-layout-lab #rhodes-dense .modarchive h2 {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0 12px;
+  }
+  #dossier-layout-lab #rhodes-dense .modarchive h2 small { line-height: 1.4; }
+  #dossier-layout-lab #rhodes-dense .module-lede {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "name" "record";
+    align-items: start;
+    gap: 6px var(--module-column-gap);
+    padding: 10px var(--module-inset);
+    background: #121e27;
+  }
+  #dossier-layout-lab #rhodes-dense .module-lede.has-art {
+    grid-template-columns: 112px minmax(0, 1fr);
+    grid-template-areas: "cover name" "cover record";
+  }
+  #dossier-layout-lab #rhodes-dense .module-cover {
+    grid-area: cover;
+    display: grid;
+    place-items: center;
+    background: radial-gradient(ellipse at center, #1a2c36, var(--control-surface));
+  }
+  #dossier-layout-lab #rhodes-dense .module-cover .module-art {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
+    padding: 3px;
+  }
+  #dossier-layout-lab #rhodes-dense .module-nameplate {
+    grid-area: name;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 3px 8px;
+  }
+  #dossier-layout-lab #rhodes-dense .module-nameplate h3 {
+    margin: 0;
+    color: #e7edf1;
+    font-size: 19px;
+  }
+  #dossier-layout-lab #rhodes-dense .module-code {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 0 6px;
+    background: #17313f;
+    border: 1px solid #528299;
+    color: var(--control-accent);
+    font: 600 12px/1.6 Menlo, monospace;
+    white-space: nowrap;
+  }
+  #dossier-layout-lab #rhodes-dense .module-code img { object-fit: contain; }
+  #dossier-layout-lab #rhodes-dense .module-code code {
+    padding: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+  }
+  #dossier-layout-lab #rhodes-dense .module-category { color: var(--muted); font-size: 12px; }
+  #dossier-layout-lab #rhodes-dense .module-record {
+    grid-area: record;
+    min-width: 0;
+    color: var(--control-ink);
+    font-size: 14px;
+  }
+  #dossier-layout-lab #rhodes-dense .module-record p { white-space: pre-line; }
+  #dossier-layout-lab #rhodes-dense .module-record-preview {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 4;
+    overflow: hidden;
+  }
+  #dossier-layout-lab #rhodes-dense .module-record-details summary {
+    width: fit-content;
+    padding-block: 3px;
+    color: var(--control-accent);
+    font-weight: 600;
+  }
+  #dossier-layout-lab #rhodes-dense .module-record-details summary span {
+    margin-left: 4px;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 400;
+  }
+  #dossier-layout-lab #rhodes-dense .module-record-details:not([open]) .module-close,
+  #dossier-layout-lab #rhodes-dense .module-record-details[open] .module-read,
+  #dossier-layout-lab #rhodes-dense .module-record-details[open] + .module-record-preview { display: none; }
+  #dossier-layout-lab #rhodes-dense :is(.module-stages, .module-costs > ol) {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  #dossier-layout-lab #rhodes-dense :is(.module-stage-row, .module-cost-row) {
+    display: grid;
+    grid-template-columns: var(--module-stage-width) var(--module-stats-width) minmax(0, 1fr);
+    align-items: center;
+    gap: 6px var(--module-column-gap);
+    padding: 8px var(--module-inset);
+    border-top: 1px solid var(--control-rule);
+    font-size: 14px;
+  }
+  #dossier-layout-lab #rhodes-dense .module-stage {
+    display: grid;
+    justify-items: center;
+    gap: 2px;
+    padding: 4px 1px;
+    background: #121e27;
+    border-left: 2px solid var(--control-accent);
+    color: var(--control-accent);
+  }
+  #dossier-layout-lab #rhodes-dense .module-stage small { font-size: 11px; line-height: 1.2; }
+  #dossier-layout-lab #rhodes-dense .module-stage b { font: 650 20px/1 Menlo, monospace; }
+  #dossier-layout-lab #rhodes-dense .module-attributes {
+    display: grid;
+    gap: 1px;
+    margin: 0;
+    color: var(--control-ink);
+    font-size: 13px;
+  }
+  #dossier-layout-lab #rhodes-dense .module-attributes div {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 4px;
+  }
+  #dossier-layout-lab #rhodes-dense .module-attributes dd {
+    margin: 0;
+    color: var(--control-accent);
+    font-family: Menlo, monospace;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  #dossier-layout-lab #rhodes-dense .module-token-name {
+    margin-top: 4px;
+    color: var(--muted);
+    font-size: 12px;
+  }
+  #dossier-layout-lab #rhodes-dense .module-stage-effects {
+    display: grid;
+    gap: 3px;
+    min-width: 0;
+  }
+  #dossier-layout-lab #rhodes-dense .module-effect { white-space: pre-line; }
+  #dossier-layout-lab #rhodes-dense .module-effect strong { color: var(--control-accent); }
+  #dossier-layout-lab #rhodes-dense .module-missions {
+    display: grid;
+    grid-template-columns: var(--module-label-width) minmax(0, 1fr);
+    align-items: start;
+    gap: 4px var(--module-column-gap);
+    padding: 8px var(--module-inset);
+    border-top: 1px solid var(--control-rule);
+    font-size: 14px;
+  }
+  #dossier-layout-lab #rhodes-dense .module-missions h4 { margin: 0; }
+  #dossier-layout-lab #rhodes-dense .module-missions ol {
+    display: grid;
+    gap: 3px;
+    margin: 0;
+    padding-left: 1.35em;
+  }
+  #dossier-layout-lab #rhodes-dense .module-missions li::marker { color: var(--control-accent); }
+  #dossier-layout-lab #rhodes-dense .module-costs {
+    display: grid;
+    grid-template-columns: calc(var(--module-label-width) + var(--module-inset)) minmax(0, 1fr);
+    border-top: 1px solid var(--control-rule);
+  }
+  #dossier-layout-lab #rhodes-dense .module-costs > h4 {
+    display: grid;
+    align-content: center;
+    margin: 0;
+    padding: 6px var(--module-inset);
+  }
+  #dossier-layout-lab #rhodes-dense .module-costs > h4 > span > span { display: inline-block; }
+  #dossier-layout-lab #rhodes-dense .module-cost-row:first-child { border-top: 0; }
+  #dossier-layout-lab #rhodes-dense .module-requirements {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 8px;
+    color: var(--muted);
+    font-size: 13px;
+  }
+  #dossier-layout-lab #rhodes-dense .module-requirements b { color: var(--control-accent); }
+  #dossier-layout-lab #rhodes-dense .module-cost-row .material-items { padding: 0 0 3px; }
+  #dossier-layout-lab #rhodes-dense .skin-gallery {
+    background: var(--panel);
+    border: 1px solid var(--line);
+  }
+  #dossier-layout-lab #rhodes-dense .skin-entry {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #dossier-layout-lab #rhodes-dense .skin-entry + .skin-entry { border-top: 1px solid var(--line); }
+  #dossier-layout-lab #rhodes-dense .skin-entry.with-portrait {
+    grid-template-columns: clamp(70px, 20vw, 134px) minmax(0, 1fr);
+  }
+  #dossier-layout-lab #rhodes-dense .skin-artwork {
+    display: grid;
+    place-items: center;
+    border-right: 1px solid var(--line);
+    background: linear-gradient(145deg, #162630, var(--panel));
+  }
+  #dossier-layout-lab #rhodes-dense .skin-artwork img {
+    display: block;
+    width: 100%;
+    height: clamp(120px, 26vw, 162px);
+    object-fit: contain;
+  }
+  #dossier-layout-lab #rhodes-dense .skin-information {
+    display: grid;
+    align-self: center;
+    gap: 6px;
+    min-width: 0;
+    padding: 9px 12px;
+    overflow-wrap: anywhere;
+    font-size: 14px;
+  }
+  #dossier-layout-lab #rhodes-dense .skin-information h3 {
+    margin: 0;
+    font-size: 18px;
+    color: var(--control-accent);
+  }
+  #dossier-layout-lab #rhodes-dense .skin-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 12px;
+    margin: 0;
+    font-size: 13px;
+  }
+  #dossier-layout-lab #rhodes-dense .skin-fields > div {
+    display: grid;
+    grid-template-columns: 4.4em minmax(0, 1fr);
+    align-items: baseline;
+    padding: 3px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  #dossier-layout-lab #rhodes-dense .skin-fields dt { color: var(--muted); }
+  #dossier-layout-lab #rhodes-dense .skin-fields dd { margin: 0; font-weight: 600; }
+  #dossier-layout-lab #rhodes-dense .skin-intro { white-space: pre-line; }
+  #dossier-layout-lab #rhodes-dense .skin-caption { color: var(--muted); font-size: 13px; }
+  @media (max-width: 640px) {
+    #dossier-layout-lab #rhodes-dense .module-costs {
+      grid-template-columns: minmax(78px, 25%) minmax(0, 1fr);
+    }
+    #dossier-layout-lab #rhodes-dense .module-cost-row {
+      grid-template-columns: var(--module-stage-width) minmax(0, 1fr);
+      row-gap: 3px;
+    }
+    #dossier-layout-lab #rhodes-dense .module-cost-row .module-stage { grid-row: span 2; }
+  }
+  @media (max-width: 570px) {
+    #dossier-layout-lab .layout-controls select { font-size: 16px; }
+    #dossier-layout-lab #rhodes-dense { padding: 12px; }
+    #dossier-layout-lab #rhodes-dense .hero { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+    #dossier-layout-lab #rhodes-dense .hero::before { inset: 220px 0 0; }
+    #dossier-layout-lab #rhodes-dense .art { height: 220px; min-height: 0; }
+    #dossier-layout-lab #rhodes-dense .art img { height: 215px; }
+    #dossier-layout-lab #rhodes-dense .two h2 { font-size: 17px; padding-inline: 6px; }
+    #dossier-layout-lab #rhodes-dense .two .dossier-panel { padding: 6px 8px; }
+    #dossier-layout-lab #rhodes-dense .metric b { font-size: 18px; }
+    #dossier-layout-lab #rhodes-dense .token-data { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+    #dossier-layout-lab #rhodes-dense .skill-card,
+    #dossier-layout-lab #rhodes-dense .skill-card.with-range {
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas: "identity range" "body body";
+      gap: 8px;
+      padding: 8px;
+    }
+    #dossier-layout-lab #rhodes-dense .skill-identity {
+      grid-area: identity;
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: center;
+      justify-items: start;
+      text-align: left;
+    }
+    #dossier-layout-lab #rhodes-dense .skill-identity .ic { width: 42px; height: 42px; }
+    #dossier-layout-lab #rhodes-dense .skill-body { grid-area: body; }
+    #dossier-layout-lab #rhodes-dense .skill-range { grid-area: range; }
+    #dossier-layout-lab #rhodes-dense .skill-range .attack-cell { width: 9px; height: 9px; }
+    #dossier-layout-lab #rhodes-dense .mastery-by-skill { grid-template-columns: minmax(0, 1fr); }
+    #dossier-layout-lab #rhodes-dense .mastery-skill { grid-template-rows: auto; grid-row: auto; row-gap: 0; }
+    #dossier-layout-lab #rhodes-dense :is(.skill-upgrade-grid, .promotion-table) > .material-row { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+    #dossier-layout-lab #rhodes-dense :is(.skill-upgrade-grid, .promotion-table) .material-stage { min-height: 0; border-right: 0; border-bottom: 1px solid var(--control-rule); }
+    #dossier-layout-lab #rhodes-dense .promotion-table .material-stage { display: flex; justify-content: center; gap: 5px; }
+    #dossier-layout-lab #rhodes-dense :is(.skill-upgrade-grid, .promotion-table) .material-items { align-content: start; padding-inline: 5px; gap: 5px; }
+    #dossier-layout-lab #rhodes-dense :is(.skill-upgrade-grid, .promotion-table) .material-item.has-image { min-width: 31px; }
+    #dossier-layout-lab #rhodes-dense :is(.skill-upgrade-grid, .promotion-table) .material-item .ic { width: 29px; height: 29px; }
+    #dossier-layout-lab #rhodes-dense .record-identity { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (pointer: coarse) {
+    #dossier-layout-lab .layout-controls select { min-height: 44px; }
+    #dossier-layout-lab #rhodes-dense .module-record-details summary { padding-block: 12px; }
+  }
+  @media (max-width: 480px) {
+    #dossier-layout-lab #rhodes-dense .modunit {
+      --module-stage-width: 36px;
+      --module-column-gap: 8px;
+      --module-inset: 8px;
+    }
+    #dossier-layout-lab #rhodes-dense .module-lede.has-art {
+      grid-template-columns: 66px minmax(0, 1fr);
+      grid-template-areas: "cover name" "record record";
+      align-items: center;
+    }
+    #dossier-layout-lab #rhodes-dense .module-stage-row {
+      grid-template-columns: var(--module-stage-width) minmax(0, 1fr);
+    }
+    #dossier-layout-lab #rhodes-dense .module-stage-row .module-stage {
+      grid-row: span 2;
+      align-self: start;
+    }
+    #dossier-layout-lab #rhodes-dense .module-attributes { display: flex; flex-wrap: wrap; gap: 2px 9px; }
+    #dossier-layout-lab #rhodes-dense .module-missions { grid-template-columns: minmax(0, 1fr); }
+    #dossier-layout-lab #rhodes-dense .module-costs > h4 { padding-inline: 6px; font-size: 13px; }
+    #dossier-layout-lab #rhodes-dense .module-cost-row { padding-inline: 6px; }
+    #dossier-layout-lab #rhodes-dense .module-cost-row .material-items { gap: 6px 4px; }
+    #dossier-layout-lab #rhodes-dense .module-cost-row .material-item.has-image { min-width: 28px; }
+    #dossier-layout-lab #rhodes-dense .module-cost-row .material-item .ic { width: 28px; height: 28px; }
+    #dossier-layout-lab #rhodes-dense .skin-information { padding: 8px; }
+    #dossier-layout-lab #rhodes-dense .skin-fields { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (max-width: 430px) {
+    #dossier-layout-lab #rhodes-dense .record-comparison { grid-template-columns: minmax(0, 1fr); }
+    #dossier-layout-lab #rhodes-dense .record-field { grid-template-columns: 4.4em minmax(0, 1fr); }
+  }
+</style>
+<header><span>罗德岛数据文献馆</span><span>干员档案 / {{ a.名称.编号 }}</span></header>
+<div class="hero"><div class="art" data-caption="{{ a.名称.编号 }} / {{ a.名称.英文名 }}">{% if portrait %}<img src="{{ portrait }}" alt="{{ a.名称.中文名 }}立绘">{% endif %}</div><div>
+<p class="stars">{{ "★" * a.分类.稀有度.星级 }}</p><h1>{{ a.名称.中文名 }} <span>{{ a.名称.英文名 }}</span></h1><p>{{ profession_icon|safe }}{{ [a.分类.职业,a.分类.分支,a.分类.位置]|select|join(" · ") }}</p>
+<div class="range">{{ attack_grid(a.分类.攻击范围, '攻击范围') }}<span class="sub">{{ f.特性 }}</span></div>
+<h2>作战面板</h2><div class="dossier-panel"><p class="sub">{{ panel_stage }} · 满信赖 · 未计模组</p>{{ stat_rows(a.属性|default({})) }}
+</div></div></div>
+<div>{% if a.技能 %}
+<section class="skill-cards">
+  <h2>作战技能</h2>
+  {% for skill in a.技能 %}
+    {% set skill_range = skill.攻击范围|default('', true) %}
+    {% set effect = skill.描述|default('', true) %}
+    {% set unlimited = '持续时间无限' in effect %}
+    <section class="skill-card{% if '■' in skill_range %} with-range{% endif %}">
+      <div class="skill-identity">
+        {{ icons[skill.序号 - 1]|default('')|safe }}
+        <div>
+          <h3>{{ skill.名称 }}</h3>
+          {% if skill.游戏内等级 %}<span class="skill-level">{{ skill.游戏内等级 }}</span>{% endif %}
+        </div>
+      </div>
+      <div class="skill-body">
+        <div class="skill-tags">
+          {% if skill.回复方式 %}<span class="skill-recovery">{{ skill.回复方式 }}</span>{% endif %}
+          {% if skill.技能类型 %}<span>{{ skill.技能类型 }}</span>{% endif %}
+          {% if skill.技力 and (skill.技力.初始 or skill.技力.消耗) %}
+            <span>技力 {{ skill.技力.初始 }}/{{ skill.技力.消耗 }}</span>
+          {% endif %}
+          {% if skill.持续时间|default(0, true) > 0 %}
+            <span>持续 {{ '%g'|format(skill.持续时间) }} 秒</span>
+          {% elif unlimited %}
+            <span>持续时间无限</span>
+          {% endif %}
+        </div>
+        {% for line in effect.splitlines() %}
+          {% set text = line|trim %}
+          {% if skill.技能类型 == '自动触发' and text == '技能自动开启' %}
+            {% set text = '' %}
+          {% elif skill.技能类型 == '自动触发' and text.startswith('技能自动开启，') %}
+            {% set text = text['技能自动开启，'|length:] %}
+          {% endif %}
+          {% if text and not (unlimited and text == '持续时间无限') %}<p>{{ text }}</p>{% endif %}
+        {% endfor %}
+      </div>
+      {% if '■' in skill_range %}
+        <div class="skill-range">
+          {{ attack_grid(skill_range, '技能范围') }}
+        </div>
+      {% endif %}
+    </section>
+  {% endfor %}
+</section>
+{% endif %}
+</div><div class="two"><section><h2>天赋</h2><div class="dossier-panel">{% for t in a.天赋 %}<div class="dossier-entry"><h3>{{ t.名称 }}</h3><p>{{ t.描述 }}</p></div>{% endfor %}</div></section><section><h2>基建技能</h2><div class="dossier-panel">{% for t in a.基建技能 %}<div class="dossier-entry"><h3>{{ base(t.名称)|safe }}{{ t.名称 }} <small>· {{ elite_stage(t.解锁阶段) }}</small></h3><p>{{ t.描述 }}</p></div>{% endfor %}</div></section></div>
+{% macro potential_icon(level, size=25) -%}
+  {% set icon = potential_icon_data %}
+  {% if icon -%}
+    <span class="potential-icon-badge" style="--icon-size:{{ size }}px">
+      <img class="potential-icon" src="{{ icon }}" alt="潜能 {{ level }}" data-tooltip="潜能 {{ level }}" width="{{ size }}" height="{{ size }}">
+      <b aria-hidden="true">{{ level }}</b>
+    </span>
+  {%- else -%}
+    <span class="potential-icon potential-fallback" role="img" aria-label="潜能 {{ level }}" data-tooltip="潜能 {{ level }}">{{ level }}</span>
+  {%- endif %}
+{%- endmacro %}
+
+{% if a.潜能提升 %}
+<section class="potential-section">
+  <h2>潜能提升</h2>
+  <div class="dossier-panel potential-grid">
+    {% for entry in a.潜能提升 %}
+      {% set level = entry.潜能阶段 + 1 %}
+      <div class="potential-cell">
+        {{ potential_icon(level) }}
+        <strong>{{ entry.效果 }}</strong>
+      </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+{% for token in devices %}
+  <section class="tactical-token">
+    <h2>干员装置 · {{ token.name }}</h2>
+    <div class="gear">
+      {{ token.icon|default('')|safe }}
+      <div class="token-content">
+        <b>{{ token.english_name }}</b>
+        <p class="sub">{{ token.kind }}</p>
+        {% if token.description %}<p>{{ token.description }}</p>{% endif %}
+        {% for talent in token.talents %}
+          <p><span class="accent">{{ talent.名称 }}</span> {{ talent.描述 }}</p>
+        {% endfor %}
+      </div>
+    </div>
+    {% if token.stats %}
+      <div class="dossier-panel token-data">
+        <div>
+          <p class="sub">满级属性</p>
+          {{ stat_rows(token.stats) }}
+        </div>
+        {% if token.range %}
+          <div class="token-range">
+            <p class="sub">攻击范围</p>
+            {% if '■' in token.range %}
+              {{ attack_grid(token.range, '装置攻击范围') }}
+            {% else %}
+              <pre>{{ token.range }}</pre>
+            {% endif %}
+          </div>
+        {% endif %}
+      </div>
+    {% endif %}
+    {% for skill in token.skills %}
+      <div class="gear token-skill">
+        {{ skill.icon|default('')|safe }}
+        <div class="token-content">
+          <h3>{{ skill.name }}</h3>
+          {% if skill.trigger %}<p class="accent">{{ skill.trigger }}</p>{% endif %}
+          <p>{{ skill.description }}</p>
+        </div>
+        {{ range_change(token.range, skill.range) }}
+        {{ range_change(token.detection_range, skill.detection_range) }}
+      </div>
+    {% endfor %}
+  </section>
+{% endfor %}
+{% if autochess %}
+  <h2>{{ autochess.title }}</h2>
+  <section class="protocol">
+    <div class="protocol-head">
+      {% for bond in autochess.bonds %}
+        <span class="bond">
+          {% if bond.icon %}<img src="{{ bond.icon }}" alt="" width="20" height="20">{% endif %}
+          {{ bond.name }}
+        </span>
+      {% endfor %}
+      <span class="rank">{{ {1:'Ⅰ',2:'Ⅱ',3:'Ⅲ',4:'Ⅳ',5:'Ⅴ',6:'Ⅵ'}.get(autochess.tier, autochess.tier) }}</span>
+      {% set prices = autochess.variants | map(attribute='price') | reject('none') | unique | list %}
+      {% if prices %}
+        <span class="price">价格 {{ prices | join(' / ') }}
+          {% if autochess.coin_icon %}<img src="{{ autochess.coin_icon }}" alt="" width="17" height="17">{% endif %}
+        </span>
+      {% endif %}
+    </div>
+    {% for variant in autochess.variants %}
+      <div class="effect"><span>{{ variant.name }}</span><span>{{ variant.description }}</span></div>
+    {% endfor %}
+  </section>
+{% endif %}
+<section class="field-record">
+  <h2>干员档案</h2>
+  <dl class="dossier-panel record-comparison">
+    {% for label, value in [('档案编号', a.名称.编号), ('隶属', affiliation), ('种族', f.种族), ('性别', f.性别), ('生日', f.生日), ('画师', f.画师)] %}
+      {% if value and value != '未知' %}
+      <div class="record-field"><dt>{{ label }}</dt><dd>{{ value }}</dd></div>
+      {% endif %}
+    {% endfor %}
+    {% if f.简介 or f.用途 or f.印象 %}
+    <div class="record-field record-wide">
+      <dt>外勤记录</dt>
+      <dd>
+        {% if f.简介 or f.用途 %}<p>{{ f.简介 or f.用途 }}</p>{% endif %}
+        {% if f.印象 %}<p class="sub">「{{ f.印象 }}」</p>{% endif %}
+      </dd>
+    </div>
+    {% endif %}
+    {% if f.信物 %}
+    <div class="record-field record-wide">
+      <dt>干员信物</dt>
+      <dd class="record-token">{{ dossier_item|safe }}<span>{{ f.信物 }}</span></dd>
+    </div>
+    {% endif %}
+    {% if f.声优 %}
+    <div class="record-field record-wide">
+      <dt>配音</dt>
+      <dd class="record-voices">
+        {% for language, names in f.声优.items() %}
+          <span><span class="sub">{{ language }}</span> · {{ names|join('、') }}</span>
+        {% endfor %}
+      </dd>
+    </div>
+    {% endif %}
+  </dl>
+</section>
+{% macro mats(items) -%}{% for x in items %}<span class="part">{{ item(x.图标)|safe }}{{ x.名称 }} ×{{ x.数量 }}</span>{% if not loop.last %}、{% endif %}{% endfor %}{%- endmacro %}
+{% macro materials(entries) %}
+  <div class="material-items">
+    {% for material in entries %}
+      {% set icon = item(material.图标) %}
+      {% set quantity = material.数量 %}
+      <span class="material-item{% if icon %} has-image{% endif %}" role="img" aria-label="{{ material.名称 }} ×{{ material.数量 }}" data-tooltip="{{ material.名称 }} ×{{ material.数量 }}">
+        {% if icon %}{{ icon|safe }}{% else %}<span>{{ material.名称 }}</span>{% endif %}
+        <b>{{ '{:.4f}'.format(quantity / 10000).rstrip('0').rstrip('.') ~ 'w' if quantity >= 10000 else '{:,}'.format(quantity) }}</b>
+      </span>
+    {% endfor %}
+  </div>
+{% endmacro %}
+
+{% if promotion_rows is undefined %}
+  {% set rows = namespace(values=[]) %}
+  {% for row in m.get('精英化材料', []) %}
+    {% set rows.values = rows.values + [(row.阶段, row.材料)] %}
+  {% endfor %}
+  {% set promotion_rows = rows.values %}
+{% endif %}
+{% if upgrade_groups is undefined %}
+  {% set common = m.get('技能升级材料', {}).get('通用升级', []) %}
+  {% set upgrade_groups = [('技能升级', common|selectattr('等级', 'le', 4)|list),
+                           ('精英阶段1解锁', common|selectattr('等级', 'gt', 4)|list)]|selectattr('1')|list %}
+{% endif %}
+{% if promotion_rows %}
+<section class="promotion-materials">
+  <h2>精英化材料</h2>
+  <div class="promotion-table material-table">
+    {% for stage, entries in promotion_rows %}
+      <div class="material-row">
+        <b class="material-stage">{{ elite_stage(stage) }}</b>
+        {{ materials(entries) }}
+      </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{% set mastery_groups = (m.技能升级材料|default({}, true)).专精 %}
+{% if upgrade_groups or mastery_groups %}
+<section class="skill-materials">
+  <h2>技能升级材料</h2>
+  <div class="material-table">
+    {% for label, group in upgrade_groups %}
+      <h3 class="material-subheading">{{ label }}</h3>
+      <div class="skill-upgrade-grid">
+        {% for row in group %}
+          <div class="material-row">
+            <b class="material-stage">{{ row.等级 - 1 }}→{{ row.等级 }}</b>
+            {{ materials(row.材料) }}
+          </div>
+        {% endfor %}
+      </div>
+    {% endfor %}
+    {% if mastery_groups %}
+      <h3 class="material-subheading">专精训练 <small>{{ elite_stage(2) }}解锁</small></h3>
+      <div class="mastery-by-skill" style="--mastery-count: {{ mastery_groups|length }}">
+        {% for group in mastery_groups %}
+          {% set skill = a.技能|selectattr('名称', 'equalto', group.技能名)|first %}
+          <div class="mastery-skill">
+            <h4>{% if skill %}{{ icons[skill.序号 - 1]|default('')|safe }}{% endif %}{{ group.技能名 }}</h4>
+            {% for rank, stage in ((0, '专精一'), (1, '专精二'), (2, '专精三')) if group.get(stage) %}
+              <div class="material-row">
+                {% set icon = mastery[rank]|default('') %}
+                <b class="material-stage mastery-stage" role="img" aria-label="{{ stage }}" data-tooltip="{{ stage }}">{% if icon %}{{ icon|safe }}{% else %}{{ rank + 1 }}{% endif %}</b>
+                {{ materials(group[stage]) }}
+              </div>
+            {% endfor %}
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+  </div>
+</section>
+{% endif %}
+{% macro module_stage(level) %}
+  <span class="module-stage"><small>阶段</small><b>{{ '%02d'|format(level) }}</b></span>
+{% endmacro %}
+
+{% macro module_attributes(attributes) %}
+  <dl class="module-attributes">
+    {% for attribute in attributes %}
+      <div>
+        <dt>{{ '最大部署数量' if attribute.原始键 == 'max_deploy_count' else attribute.属性 }}</dt>
+        <dd>{{ '%+g'|format(attribute.数值) if attribute.数值 is number else attribute.数值 }}</dd>
+      </div>
+    {% endfor %}
+  </dl>
+{% endmacro %}
+
+{% if mod.模组 %}
+<section class="modarchive">
+  <h2>{{ a.名称.中文名 }}的模组 <small>MODULE ARCHIVE / {{ mod.模组|length }}</small></h2>
+  {% for module in mod.模组 %}
+    {% set art = mods.get(module.id) %}
+    {% set type_icon = (module_type_icons|default({})).get(module.id) %}
+    {% set unlock = module.get('解锁条件', {}) %}
+    <section class="modunit">
+      <div class="module-lede{% if art %} has-art{% endif %}">
+        {% if art %}<div class="module-cover">{{ art|safe }}</div>{% endif %}
+        <div class="module-nameplate">
+          <h3>{{ module.名称 }}</h3>
+          <span class="module-code">
+            {% if type_icon %}<img src="{{ type_icon }}" width="22" height="22" alt="">{% endif %}
+            <code>{{ module.类型.代码 }}</code>
+          </span>
+          <span class="module-category">{{ module.类型.类别 }}</span>
+        </div>
+        {% if module.描述 %}
+          <div class="module-record">
+            {% if module.描述|length > 128 %}
+              <h4>模组记录 · 节选</h4>
+              <p class="module-record-preview">{{ module.描述[:128]|trim }}…</p>
+            {% else %}
+              <h4>模组记录</h4>
+              <p>{{ module.描述 }}</p>
+            {% endif %}
+          </div>
+        {% endif %}
+      </div>
+
+      {% if module.等级数据 %}
+        <ol class="module-stages">
+          {% for level in module.等级数据 %}
+            <li class="module-stage-row">
+              {{ module_stage(level.等级) }}
+              <div class="module-stage-stats">
+                {% if level.属性提升 %}{{ module_attributes(level.属性提升) }}{% endif %}
+                {% for token in level.召唤物属性提升 %}
+                  <p class="module-token-name">{{ token.召唤物名称 }}</p>
+                  {{ module_attributes(token.属性提升) }}
+                {% endfor %}
+              </div>
+              <div class="module-stage-effects">
+                {% for key in ('分支特性更新', '天赋更新') %}
+                  {% for effect in level[key] %}
+                    <p class="module-effect"><strong>{{ key }}{% if effect.名称 %} · {{ effect.名称 }}{% endif %}{% if effect.作用目标 == '召唤物' %} · 召唤物{% endif %}</strong>{% if effect.潜能要求 and effect.潜能要求 > 1 %} {{ potential_icon(effect.潜能要求, 18)|trim }}{% endif %}{% if effect.描述 %} {{ effect.描述 }}{% endif %}</p>
+                  {% endfor %}
+                {% endfor %}
+              </div>
+            </li>
+          {% endfor %}
+        </ol>
+
+        {% if unlock.任务 %}
+          <section class="module-missions">
+            <h4>模组解锁任务</h4>
+            <ol>
+              {% for mission in unlock.任务 %}<li>{{ mission.描述 }}</li>{% endfor %}
+            </ol>
+          </section>
+        {% endif %}
+
+        <section class="module-costs">
+          <h4><span><span>解锁需求</span><span>与材料消耗</span></span></h4>
+          <ol>
+            {% for level in module.等级数据 %}
+              {% set trust_required = level.get('信赖要求', unlock.get('信赖') if level.等级 == 1 else none) %}
+              <li class="module-cost-row">
+                {{ module_stage(level.等级) }}
+                <div class="module-requirements">
+                  {% if level.等级 == 1 and unlock.精英阶段 %}
+                    <span>{{ elite_stage(unlock.精英阶段) }}{% if unlock.等级 is defined %} <b>Lv.{{ unlock.等级 }}</b>{% endif %}</span>
+                  {% endif %}
+                  {% if trust_required is not none %}<span>信赖 <b>{{ trust_required }}%</b></span>{% endif %}
+                </div>
+                {% if level.升级材料 %}{{ materials(level.升级材料) }}{% endif %}
+              </li>
+            {% endfor %}
+          </ol>
+        </section>
+      {% endif %}
+    </section>
+  {% endfor %}
+</section>
+{% endif %}
+{% if skins %}
+<section class="skin-archive">
+  <h2>立绘与时装</h2>
+  <div class="skin-gallery">
+    {% for entry in skins %}{% set skin = entry if entry is mapping else {'名称': entry[0], '立绘': entry[1]} %}
+      <section class="skin-entry{% if skin.立绘 %} with-portrait{% endif %}">
+        {% if skin.立绘 %}
+          <div class="skin-artwork"><img src="{{ skin.立绘 }}" alt="{{ skin.名称 }}立绘" width="176" height="352"></div>
+        {% endif %}
+        <div class="skin-information">
+          <h3>{{ skin.名称 }}</h3>
+          {% if skin.属性 %}
+            <dl class="skin-fields">
+              {% for label, value in skin.属性 if value %}
+                <div><dt>{{ label }}</dt><dd>{{ value }}</dd></div>
+              {% endfor %}
+            </dl>
+          {% endif %}
+          {% if skin.简介 %}<p class="skin-intro">{{ skin.简介 }}</p>{% endif %}
+          {% if skin.描述 and skin.描述 != skin.简介 %}<p class="skin-caption">{{ skin.描述 }}</p>{% endif %}
+        </div>
+      </section>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+<footer>
+  <span>罗德岛数据文献馆</span>
+  <span>模板设计：星之游</span>
+  <span>资源版本 {{ version }}</span>
+</footer>
+</article>
+
+</div>
+{% endautoescape %}
+</body>
+</html>

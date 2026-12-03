@@ -9,8 +9,10 @@ from src.helpers.gamedata.search import build_sources, search_source_spec
 from src.helpers.bundle import get_table, html_tag_format
 
 from src.app.context import AppContext, get_bundle_resource_root
+from src.data.models.bundle import DataBundle
 from src.domain.models.operator import Operator
 from src.domain.types import QueryResult
+from src.domain.services.operator_autochess import build_operator_autochess
 from src.helpers.glossary import mark_glossary_used_terms
 
 logger = logging.getLogger(__name__)
@@ -296,9 +298,12 @@ def build_potential_icon_data() -> str:
         return f"data:image/svg+xml;base64,{payload}"
 
 
-def build_operator_query_result(ctx: AppContext, op: Operator) -> QueryResult:
+def build_operator_query_result(
+    ctx: AppContext, op: Operator, *, bundle: DataBundle | None = None
+) -> QueryResult:
     """基于已解析的 Operator 对象构建 QueryResult，不做名称搜索。"""
-    bundle = ctx.data_repository.get_bundle()
+    if bundle is None:
+        bundle = ctx.data_repository.get_bundle()
     last_phase = op.phases[-1]
 
     CLASSICON = get_table(bundle.tables, "classes_icons", source="local", default={})
@@ -312,6 +317,7 @@ def build_operator_query_result(ctx: AppContext, op: Operator) -> QueryResult:
         title=op.name,
         data={
             "op": op,
+            "autochess": build_operator_autochess(bundle, op.id, ctx.cfg.ProjectRoot),
             "skin_url": "",
             "base_attr": build_base_attr(op),
             "trust_attr": build_trust_attr(op),

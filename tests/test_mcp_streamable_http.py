@@ -99,15 +99,16 @@ async def test_recruit_response_excludes_render_only_base64(tmp_path: Path) -> N
         card_service=card_service,
     )
 
-    response = await query_recruit(
+    result = await query_recruit(
         context,
         ["近卫干员", "输出", "近战位"],
     )
+    response = result.to_response()
 
     assert response["card_image_url"].startswith("https://example.test/cards/")
     response_operators = [
         item
-        for group in response["groups"]
+        for group in response["data"]["groups"]
         for item in group["operators"]
     ]
     assert response_operators
@@ -206,6 +207,7 @@ async def test_streamable_http_initialize_and_list_tools(tmp_path: Path) -> None
             }
             assert {
                 "search",
+                "build_search_card",
                 "get_operator_basic_data",
                 "get_operator_skill",
                 "get_glossary",
@@ -221,6 +223,27 @@ async def test_streamable_http_initialize_and_list_tools(tmp_path: Path) -> None
                 "get_integrated_strategy_item_detail",
             } <= tool_names
             assert "recruit" not in tool_names
+
+            search_tool = next(tool for tool in tools if tool["name"] == "search")
+            assert "build_search_card" in search_tool["description"]
+            assert "上下文" in search_tool["description"]
+            search_card_tool = next(tool for tool in tools if tool["name"] == "build_search_card")
+            assert set(search_card_tool["inputSchema"]["properties"]) == {"ids"}
+            assert search_card_tool["inputSchema"]["required"] == ["ids"]
+            ids_schema = search_card_tool["inputSchema"]["properties"]["ids"]
+            assert ids_schema["type"] == "array"
+            assert ids_schema["items"]["type"] == "string"
+            assert ids_schema["minItems"] == 1
+            assert ids_schema["maxItems"] == 20
+
+            operator_tool = next(
+                tool for tool in tools if tool["name"] == "get_operator_basic_data"
+            )
+            operator_schema = operator_tool["inputSchema"]
+            assert operator_schema["required"] == ["operator_id"]
+            style_schema = operator_schema["properties"]["style"]
+            assert style_schema["default"] == "default"
+            assert set(style_schema["enum"]) == {"default", "rhodes_island_archive"}
 
             recruit_with_tag_tool = next(
                 tool for tool in tools if tool["name"] == "recruit_with_tag"

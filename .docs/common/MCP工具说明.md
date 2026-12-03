@@ -1,6 +1,6 @@
 # MCP 工具说明
 
-本服务对外暴露 14 个 MCP 工具，主要通过 Streamable HTTP 提供，并保留旧 SSE 入口。除公开招募外，`search` 是资源统一搜索入口；干员查询流程为 `search` → `get_operator_basic_data`（推荐），技能查询流程为 `search` → `get_operator_skill`，材料查询流程为 `search` → `get_operator_material` / `get_material`，模组查询流程为 `search` → `get_operator_modules`，召唤物查询流程为 `search` → `get_token_detail`，皮肤查询流程为 `search` → `get_operator_skins`，关卡查询流程为 `search` → `get_stage_data`，敌人查询流程为 `search` → `get_enemy_data`，集成战略物品查询流程为 `search` → `get_integrated_strategy_item_detail`。旧工具 `get_integrated_strategy_collectible_detail` 仅保留藏品查询兼容性。公开招募直接调用 `recruit_with_tag`。
+本服务对外暴露 17 个 MCP 工具，主要通过 Streamable HTTP 提供，并保留旧 SSE 入口。除公开招募外，`search` 是资源统一搜索入口；需要展示候选时，由 agent 根据上下文筛选后调用 `build_search_card` 生成搜索卡，再由用户选择。干员查询流程为 `search` → `get_operator_basic_data`（推荐），技能查询流程为 `search` → `get_operator_skill`，材料查询流程为 `search` → `get_operator_material` / `get_material`，模组查询流程为 `search` → `get_operator_modules`，召唤物查询流程为 `search` → `get_token_detail`，皮肤查询流程为 `search` → `get_operator_skins`，关卡查询流程为 `search` → `get_stage_data`，敌人查询流程为 `search` → `get_enemy_data`，集成战略物品查询流程为 `search` → `get_integrated_strategy_item_detail`。旧工具 `get_integrated_strategy_collectible_detail` 仅保留藏品查询兼容性。公开招募直接调用 `recruit_with_tag`。
 
 ---
 
@@ -54,6 +54,15 @@
 
 > 提示：若搜不到结果，可能是新外号尚未进入远端别名表，此时可联网确认正式名称后重新搜索。
 
+### 上下文筛选与展示
+
+`search` 不生成搜索卡，也不返回顶层 `card_image_url` / `image_path`；集成战略物品仍可附带单项 `icon_url` / `icon_path`。agent 收到候选后应结合用户问题与对话上下文，排除明显无关的模糊匹配，保留仍可能相关的候选供用户选择。
+
+- 需要展示搜索结果或请用户选择时，调用 `build_search_card(ids=[...])`，展示其返回的 `card_image_url` 图片；不得直接展示全部未筛选的模糊命中。
+- 卡片序号从 1 开始，对应 **组装工具返回的** `data.items` 顺序，不能沿用原搜索列表序号。
+- 上下文已经确定唯一目标时，可以直接调用对应详情工具。
+- 没有相关候选时，说明未找到相关结果或调整关键词继续搜索，不组装空卡片。
+
 ### 排序规则
 
 1. **精确匹配**（`query == name`）— 排最前，如搜索「银灰」命中「银灰」
@@ -74,6 +83,15 @@
 | 参数 | 类型 | 必填 | 说明 |
 |------|------|------|------|
 | `operator_id` | `str` | 是 | 干员 ID，由 `search` 返回 |
+| `style` | `str` | 否 | `default` 按 `PortraitAttributeCardEnabled` 配置使用默认布局，`rhodes_island_archive` 使用罗德岛数据文献馆档案 |
+
+档案样式示例
+
+```json
+{"operator_id": "char_391_rosmon", "style": "rhodes_island_archive"}
+```
+
+档案卡集成干员装置、精英化与技能材料、模组、时装和卫戍协议。素材取自服务当前的游戏资源、卡片素材和已有索引或资源 URL。样式只选择 `card_image_url` 对应的卡片，`data` 保持同一结构。
 
 ### 返回值
 
@@ -95,6 +113,7 @@
 
 说明：
 - `card_image_url` 为干员卡片图片 URL；若卡片生成失败（如本地 CLI 场景无 `BaseUrl`），该字段缺省，但 `data` 结构化数据始终返回。
+- 若干员具有当前卫戍协议的盟约和特质，卡片在左侧显示棋子信息框（盟约图标与名称、等阶图标、基础价格及完整特质）；`data.卫戍协议` 返回 `标题`、`棋子等阶`、`盟约` 名称数组、`特质` 数组（`状态`、`基础购买价格`、`描述`）。普通与精锐的价格和说明相同则合并展示。无资料不显示、不预留区域；不提供档期选择、教程信息或独立查询工具。基础价格与特质原文分别展示，不执行价格修正。
 
 **召唤物**：若干员拥有召唤物/装置（来自 `displayTokenDict` 与技能 `overrideTokenKey`），`data` 中额外包含 `召唤物` 分区：
 ```json
@@ -603,6 +622,51 @@ Base64 头像仅供服务端内部渲染，不包含在 MCP 响应中；`groups[
 
 ---
 
+## 13. build_search_card — 组装筛选后的搜索结果卡
+
+根据 agent 筛选后的资源 ID 组装一张分类选择卡。复用现有搜索候选序列化、
+`search_selection` 模板和有界缓存；按 ID 直接读取游戏数据，不重做模糊搜索，
+也不依赖此前搜索请求的临时状态，可合并多次搜索的候选。
+
+### 参数
+
+| 参数 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| `ids` | `list[str]` | 是 | 从 `search` 候选中选出的 1~20 个不重复 ID，按期望的卡片编号顺序排列；不接受名称或序号 |
+
+### 返回值
+
+```json
+{
+  "data": {
+    "items": [
+      {"id": "char_172_svrash", "name": "银灰", "type": "干员"},
+      {"id": "char_1045_svash2", "name": "凛御银灰", "type": "干员"}
+    ]
+  },
+  "card_image_url": "https://.../cards/search_selection/r_<sha256>/artifact.png"
+}
+```
+
+- 返回条目使用与搜索相同的资源字段，保留所属干员、关卡难度、敌人编号、集成战略效果及变体等信息；不包含与搜索词有关的 `from_alias`。
+- `data.items` 顺序与去除首尾空白后的 `ids` 顺序一致，序号为数组下标加 1。卡片按类型分组，仍保留这些序号；不会静默忽略 ID 或截断候选。
+- agent 应展示 `card_image_url` 图片，让用户回复序号或名称。单个 ID 也可以组装卡片。
+- 缓存键为有序 ID 列表经紧凑 JSON 编码后的 SHA-256，避免直接拼接歧义，不包含搜索词或别名。同一 ID 序列跨查询复用，改变顺序则使用不同缓存；资源版本或卡片内容变化时通过内容指纹重建。
+- 本地模式可附带 `image_path`；未配置 `BaseUrl` 时 `card_image_url` 缺省。渲染失败或超过缓存容量限制时，返回选中候选与 `message`，不返回卡片 URL，可回退为文字候选。
+- 空列表、超过 20 项、空白 ID、重复 ID 或不存在/不可组装的 ID 均被拒绝，不返回部分卡片。MCP 列表类型与长度校验失败通过协议层报告；其余参数业务校验通过 `message` 返回。
+
+业务错误示例：
+
+```json
+{"message": "ids 不能包含重复的搜索结果 ID"}
+```
+
+```json
+{"message": "未找到可组装的搜索结果 ID: unknown_id"}
+```
+
+---
+
 ## 调用流程
 
 ```
@@ -614,6 +678,11 @@ search(query="银灰")
          {"id": "char_172_svrash", "name": "银灰", "type": "干员"},
          {"id": "char_1045_svash2", "name": "凛御银灰", "type": "干员"}
        ]}}
+    │
+    ▼
+agent 根据上下文筛选，仍需用户选择时：
+build_search_card(ids=["char_172_svrash", "char_1045_svash2"])
+    → 展示 card_image_url，按返回 data.items 的顺序解释用户回复的序号
     │
     ├── 用户选择 "银灰" → get_operator_basic_data(operator_id="char_172_svrash")   ← 推荐
     │       → {"data": {"名称": {...}, "分类": {...}, ...}, "card_image_url": "https://..."}
@@ -672,3 +741,23 @@ search(query="报童")
 | 工具不存在 | MCP 协议层报错 | — |
 
 所有业务错误均通过 `message` 字段返回，不会抛出 HTTP 5xx。
+
+
+## get_autochess_bond_detail — 当期卫戍协议盟约
+
+`search(query)` 支持当期盟约名称及“卫戍协议 名称”模糊匹配，候选包含 `id`、`name`、`type: 卫戍协议盟约`、`activity_name`。不搜索历史档期、教程或独立棋子；策略使用下述专用详情工具。`build_search_card(ids)` 使用盟约徽章方形预览，支持和其他类型混排。
+
+参数：`bond_id: str`，必填，使用搜索返回的盟约 ID。
+
+返回 `data`（ID、卫戍协议、名称、激活条件、效果、所属棋子）及 `card_image_url`。所属棋子包含干员ID、名称、等阶，按等阶升序，同一干员去重。大卡展示盟约图标、完整效果，并以列表展示所属棋子的方形头像、名称、等阶及完整普通／精锐特质；相同文案与价格的普通／精锐特质合并展示；不推算效果参数。不属于当期的 ID 返回 message，卡片失败保留文字资料。
+
+
+## get_autochess_strategy_detail — 当期卫戍协议策略
+
+参数：`strategy_id: str`，必填，使用 `search` 返回的策略 ID。
+
+`search` 支持策略名、发起人名称及“卫戍协议 名称”模糊匹配。候选包含 `id`、`name`、`type: 卫戍协议策略`、`activity_name`、`owner_name`。`build_search_card` 展示发起人头像、策略角标、策略名、发起人及当期名称，可与其他类型混排。
+
+返回 `data`（ID、卫戍协议、名称、发起人、说明、技能、解锁条件）及 `card_image_url`。技能包含类型和完整描述；主动技能在明确时附带费用、每回合或整局使用限制。无类型的中间状态文案标注“状态说明”。大卡保留完整说明与技能，合并被总述完整覆盖的重复技能正文，保留条件变化，底部独立展示解锁条件。解锁文案为空时显示“暂无解锁条件说明”，不推断默认解锁。仅提供当期常规策略，不提供历史档期或教程参数；非当期 ID 返回 message，卡片失败保留文字资料。
+
+实现复用现有当期判定、结构化策略数据、统一搜索和卡片渲染服务；头像素材随模板保存，并记录 PRTS 来源。

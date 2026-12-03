@@ -10,7 +10,7 @@ from src.app.services.operator_queries import QueryExecutionResult
 from src.domain.types import QueryResult
 from src.helpers.card_urls import build_card_url
 
-RECRUIT_CARD_REVISION = "recruit-v2"
+RECRUIT_CARD_REVISION = "recruit-v3"
 
 
 def _image_data_uri(path: Path | None) -> str:
@@ -111,9 +111,8 @@ async def query_recruit(context: AppContext, tags: list[str]) -> QueryExecutionR
                 continue
             if item["operator_rarity"] == 6 and "高级资深干员" not in combo:
                 continue
-            if item["operator_rarity"] >= 4 or item["operator_rarity"] == 1:
-                candidates.append(item)
-        if candidates:
+            candidates.append(item)
+        if candidates and min(item["operator_rarity"] for item in candidates) >= 4:
             groups.append({
                 "tags": combo,
                 "max_rarity": max(item["operator_rarity"] for item in candidates),
