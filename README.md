@@ -289,13 +289,17 @@ docker run -d \
 
 | 挂载路径 | 内容 | `Cache-Control` |
 |---|---|---|
-| `/cards` | 各类图片卡片（PNG） | `public, max-age=86400, immutable` |
-| `/char-skins` | 干员立绘（WEBP） | `public, max-age=86400, immutable` |
-| `/integrated-strategy-collectible-icons` | 藏品图标 | `public, max-age=86400, immutable` |
-| `/game-assets` | 游戏原始素材 | `public, max-age=3600` |
+| `/cards/search_selection` | 同一候选 ID 序列可更新内容的搜索选择卡 | `public, no-cache` |
+| `/cards`（搜索选择卡除外） | 带资源版本或内容指纹的卡片 | `public, max-age=86400, immutable` |
+| `/char-skins` | 干员立绘 | `public, no-cache` |
+| `/integrated-strategy-collectible-icons` | 藏品图标 | `public, no-cache` |
+| `/game-assets` | 当前资源版本的游戏素材 | `public, no-cache` |
 
 响应 `Content-Type` 按文件扩展名给出（`.webp → image/webp`、`.png → image/png`、`.jpg → image/jpeg`），
-不依赖宿主机的 MIME 数据库。非 2xx 响应不会被缓存，404 返回真实状态码与 JSON body。
+这些图片类型不依赖宿主机的 MIME 数据库。`no-cache` 允许客户端保存图片，但再次使用前需向服务确认；
+图片未变时返回 `304`，素材更新后返回新图片。静态文件接口的 `404`（文件不存在）、`405`（方法不支持）、
+`416`（范围无效）等 HTTP 错误默认带有 `Cache-Control: no-store`；已有的缓存头保持不变，
+404 保留真实状态码与 JSON body。
 
 ### 按需缩放
 
@@ -306,13 +310,18 @@ http://127.0.0.1:9000/cards/<template>/<payload_key>/artifact.png?w=1080&q=85
 http://127.0.0.1:9000/char-skins/char_1035_wisdel%231.webp?w=720
 ```
 
-- `w`：目标宽度，16–2048，等比缩放且不会放大；缺省或非法时不缩放。
-- `q`：WEBP 质量，1–100，默认 85。
-- 产物缓存在 `resources/cache/image_thumbs`，同一张图只在首次请求时解码一次；
-  源文件变更后按 mtime 自动失效。
-- 不带参数时行为与直接静态文件完全一致（含 Range 与 304）。
+- `w`：目标宽度，16–2048 像素，等比缩小且不会放大。缺省或不是整数时返回原文件；超出范围的整数取最近边界值。
+- `q`：WEBP 质量，1–100，缺省或不是整数时取 85；超出范围的整数取最近边界值。只有有效的 `w` 才会启用图片转换。
+- 产物缓存在 `resources/cache/image_thumbs`，缓存命中时直接复用，源文件更新后重新生成。
+  卡片与立绘各自最多保留 256 个缩略图、每类合计最多 128 MiB；空间不足时淘汰最近最少使用的产物。
+  每个工作进程对每类挂载最多同时执行 2 个缓存读取或缩放任务；跨进程锁避免同一产物重复生成。
+  单个缩略图最多 8 MiB，源图最多 33,554,432 像素（宽 × 高）；超限或转换失败时返回原图，
+  并设置 `Cache-Control: no-store`，避免将临时降级结果长期缓存为缩略图。
+- 带有效 `w` 时，`Range`、`HEAD` 与条件请求都针对转换后的 WEBP；匹配的 `ETag` 或 `Last-Modified` 条件可返回 `304`。
+  没有有效 `w` 时沿用原文件的静态响应行为。
 
-`get_operator_skins` 返回的 `立绘URL` 默认就是 `?w=720` 的展示图，`原图URL` 为未缩放原图。
+`get_operator_skins` 返回的 `立绘URL` 默认就是 `?w=720` 的展示图，宽度最多 720 像素，
+高度按原图比例计算；`原图URL` 为未缩放原图。
 
 ## 接入 MCP 服务
 

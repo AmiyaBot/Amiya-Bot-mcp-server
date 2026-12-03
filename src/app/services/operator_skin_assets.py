@@ -26,7 +26,7 @@ SKIN_URLS_INDEX_PATH = Path("assets") / "indexes" / "skinUrls.json"
 SKIN_CACHE_PATH = Path("cache") / "char_skin"
 DOWNLOAD_TIMEOUT_SECONDS = 60
 DOWNLOAD_MAX_BYTES = 50 * 1024 * 1024
-# REQ-mcp-image-serving P1-2：群聊场景用不到 1MB 级原图，默认给 720p 展示图，
+# REQ-mcp-image-serving P1-2：群聊默认给宽度最多 720 像素的展示图，
 # 原图通过独立字段提供。
 SKIN_DISPLAY_WIDTH = 720
 PRTS_ASSET_HOSTS = frozenset({"media.prts.wiki"})
@@ -47,7 +47,7 @@ class OperatorSkinArtifact:
     skin_id: str
     path: Path
     url: str | None
-    # 原图直链；`url` 为 720p 展示图（?w=720），见 REQ-mcp-image-serving P1-2。
+    # 原图直链；`url` 为宽度最多 720 像素的展示图（?w=720）。
     original_url: str | None = None
 
     def to_data_uri(self) -> str:

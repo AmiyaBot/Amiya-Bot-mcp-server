@@ -24,8 +24,8 @@ from src.helpers.card_urls import (
     INTEGRATED_STRATEGY_COLLECTIBLE_ICON_MOUNT_PATH,
 )
 
-# Python 3.12 的 mimetypes 内置表与 python:3.12-slim 镜像均不含这些扩展名。
-# 缺失时 Starlette 会回落 text/plain，必须显式补齐。
+# 部分 Python 版本的内置表缺少 .webp 等映射；精简镜像也未必提供系统 MIME 数据库。
+# 显式注册常用图片类型，避免宿主环境差异导致非 image/* 响应。
 _EXTRA_MIME_TYPES: dict[str, str] = {
     ".webp": "image/webp",
     ".avif": "image/avif",
@@ -33,13 +33,16 @@ _EXTRA_MIME_TYPES: dict[str, str] = {
     ".jp2": "image/jp2",
 }
 
-# 仅对成功类响应注入缓存头：404/500 若被缓存会把瞬时故障固化成长期错误。
+# 正常文件与条件请求沿用对应资源策略；错误响应显式禁止缓存。
 CACHEABLE_RESPONSE_STATUSES = frozenset({200, 206, 304})
 
-# 卡片 key 含资源版本（如 ade7aa2:card-v21），立绘 filename 即 skin_id 且内容稳定，
-# 两者都可用 immutable；/game-assets 的 URL 不含版本，长缓存会在发布切换后读到旧图。
+# 普通卡片 key 含资源版本和模板 revision，或包含这些信息的内容指纹，可长期复用。
+# 搜索选择卡按候选 ID 序列命名，内容更新会在同一路径重建，必须单独要求验证。
+# 立绘、藏品图标与 /game-assets 的 URL 不含版本；允许存储，但每次使用前需验证，
+# 避免同 ID 素材更新或活动 Bundle 切换后继续展示旧图。
 IMMUTABLE_CACHE_CONTROL = "public, max-age=86400, immutable"
-REVALIDATE_CACHE_CONTROL = "public, max-age=3600"
+REVALIDATE_CACHE_CONTROL = "public, no-cache"
+ERROR_CACHE_CONTROL = "no-store"
 
 
 @dataclass(frozen=True)
@@ -63,11 +66,15 @@ def install_static_mime_types() -> None:
 
 def default_static_cache_policies() -> tuple[StaticCachePolicy, ...]:
     return (
+        StaticCachePolicy(
+            f"{DEFAULT_MOUNT_PATH}/search_selection",
+            REVALIDATE_CACHE_CONTROL,
+        ),
         StaticCachePolicy(DEFAULT_MOUNT_PATH, IMMUTABLE_CACHE_CONTROL),
-        StaticCachePolicy(CHAR_SKIN_MOUNT_PATH, IMMUTABLE_CACHE_CONTROL),
+        StaticCachePolicy(CHAR_SKIN_MOUNT_PATH, REVALIDATE_CACHE_CONTROL),
         StaticCachePolicy(
             INTEGRATED_STRATEGY_COLLECTIBLE_ICON_MOUNT_PATH,
-            IMMUTABLE_CACHE_CONTROL,
+            REVALIDATE_CACHE_CONTROL,
         ),
         StaticCachePolicy(GAME_ASSETS_MOUNT_PATH, REVALIDATE_CACHE_CONTROL),
     )
@@ -102,13 +109,14 @@ class StaticCacheControlMiddleware:
             return
 
         async def send_with_cache_control(message) -> None:
-            if (
-                message["type"] == "http.response.start"
-                and message.get("status") in CACHEABLE_RESPONSE_STATUSES
-            ):
+            if message["type"] == "http.response.start":
                 headers = MutableHeaders(scope=message)
                 if "cache-control" not in headers:
-                    headers["cache-control"] = cache_control
+                    status = message.get("status", 0)
+                    if status in CACHEABLE_RESPONSE_STATUSES:
+                        headers["cache-control"] = cache_control
+                    elif 400 <= status <= 599:
+                        headers["cache-control"] = ERROR_CACHE_CONTROL
             await send(message)
 
         await self.app(scope, receive, send_with_cache_control)

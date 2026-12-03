@@ -11,7 +11,7 @@ from src.domain.models.skin import Skin
 class _Artifact:
     def __init__(self, skin_id: str) -> None:
         self.original_url = f"https://example.test/char-skins/{skin_id}.webp"
-        # 立绘URL 默认给 720p 展示图，原图走 原图URL。
+        # 立绘URL 默认给宽度最多 720 像素的展示图，原图走 原图URL。
         self.url = f"{self.original_url}?w=720"
 
     def to_data_uri(self) -> str:
