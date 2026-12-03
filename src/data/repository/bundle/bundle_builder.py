@@ -81,6 +81,9 @@ def load_bundle_from_disk(
             game_root / folder / f"{name}.json"
         )
 
+    # 档案卡的龙门币晋升成本来自可选常量表。
+    tables["gamedata"]["gamedata_const"] = _read_json(game_root / "excel" / "gamedata_const.json")
+
     # 2) 添加本地表 ProjectRoot/data/local/*.json
     # 这些表用于存放项目本地的自定义数据
     local_tables_path = Path(cfg.ProjectRoot) / "data" / "local"

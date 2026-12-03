@@ -83,6 +83,15 @@
 | 参数 | 类型 | 必填 | 说明 |
 |------|------|------|------|
 | `operator_id` | `str` | 是 | 干员 ID，由 `search` 返回 |
+| `style` | `str` | 否 | `default` 按 `PortraitAttributeCardEnabled` 配置使用默认布局，`rhodes_island_archive` 使用罗德岛数据文献馆档案 |
+
+档案样式示例
+
+```json
+{"operator_id": "char_391_rosmon", "style": "rhodes_island_archive"}
+```
+
+档案卡集成干员装置、精英化与技能材料、模组、时装和卫戍协议。素材取自服务当前的游戏资源、卡片素材和已有索引或资源 URL。样式只选择 `card_image_url` 对应的卡片，`data` 保持同一结构。
 
 ### 返回值
 

@@ -239,6 +239,8 @@ class CardService:
             # png 配置：json 模板可选，缺失静默
             render_cfg = self._load_png_render_cfg_optional(template, qr)
             merged_cfg = _deep_merge(render_cfg, params or {})
+            if merged_cfg.get("load_from_file"):
+                merged_cfg["local_html_path"] = html_artifact.path.resolve()
 
             html = html_artifact.read_text(encoding="utf-8")
 
