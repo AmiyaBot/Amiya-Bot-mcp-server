@@ -6,6 +6,7 @@ from src.app.config import Config
 from src.data.repository.data_repository import DataRepository
 from src.app.card_service import CardService
 from src.app.remote_download_manager import RemoteDownloadManager
+from src.app.services.gacha import GachaRepository
 from src.app.services.search_aliases import SearchAliasRepository
 from src.app.services.search_card_cache import SearchCardCache
 
@@ -40,6 +41,7 @@ class AppContext:
     download_manager: RemoteDownloadManager | None = None
     search_card_cache: SearchCardCache | None = None
     search_alias_repository: SearchAliasRepository | None = None
+    gacha_repository: GachaRepository | None = None
 
     @property
     def resource_root(self) -> Path:

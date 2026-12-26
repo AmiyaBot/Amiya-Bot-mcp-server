@@ -7,6 +7,7 @@ import logging
 import os
 from dataclasses import dataclass
 from pathlib import Path
+from threading import RLock
 from urllib.parse import urlparse
 
 from src.app.context import AppContext, get_context_resource_root
@@ -38,6 +39,7 @@ _index_cache_path: Path | None = None
 _index_cache_mtime_ns: int | None = None
 _index_cache_payload: dict[str, dict[str, str]] = {}
 _global_skin_url_cache: dict[str, str] = {}
+_index_lock = RLock()
 _download_locks: dict[str, asyncio.Lock] = {}
 _download_locks_guard = asyncio.Lock()
 
@@ -101,11 +103,10 @@ async def resolve_skin_artifact_by_id(
     供 get_operator_skins 皮肤卡片使用；索引中缺失该 skin_id 时返回 None。
     """
     normalized_skin_id = str(skin_id or "").strip()
-    if not normalized_skin_id:
+    if not normalized_skin_id or any(c in normalized_skin_id for c in "/\\*?[]\x00"):
         return None
 
-    _load_skin_index(resource_root or get_context_resource_root(context))
-    remote_url = _global_skin_url_cache.get(normalized_skin_id)
+    remote_url = indexed_skin_urls(resource_root or get_context_resource_root(context)).get(normalized_skin_id)
     if not remote_url:
         logger.debug("皮肤立绘 URL 索引中不存在: %s", normalized_skin_id)
         return None
@@ -137,6 +138,7 @@ async def _resolve_and_download(
                         headers={"Accept": "image/png,image/webp,image/jpeg"},
                         allowed_hosts=PRTS_ASSET_HOSTS,
                         allowed_content_types=SKIN_CONTENT_TYPES,
+                        allow_redirects=False,
                     )
                 )
                 cached_path = _cache_skin_download(
@@ -166,7 +168,18 @@ async def _resolve_and_download(
     )
 
 
+def indexed_skin_urls(resource_root: Path) -> dict[str, str]:
+    """快照进入新目录或索引缺失时，不得沿用上一次查询的全局映射。"""
+    with _index_lock:
+        return _global_skin_url_cache.copy() if _load_skin_index(resource_root) else {}
+
+
 def _load_skin_index(resource_root: Path) -> dict[str, dict[str, str]]:
+    with _index_lock:
+        return _read_skin_index(resource_root)
+
+
+def _read_skin_index(resource_root: Path) -> dict[str, dict[str, str]]:
     global _index_cache_path, _index_cache_mtime_ns, _index_cache_payload
 
     index_path = resource_root / SKIN_URLS_INDEX_PATH

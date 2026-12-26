@@ -6,7 +6,7 @@ from email.message import Message
 from threading import BoundedSemaphore
 from typing import Iterable, Mapping
 from urllib.parse import quote, urlsplit, urlunsplit
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
 
 
 DEFAULT_REMOTE_DOWNLOAD_CONCURRENCY = 3
@@ -32,6 +32,7 @@ class RemoteDownloadRequest:
     headers: Mapping[str, str] = field(default_factory=dict)
     allowed_hosts: frozenset[str] | None = None
     allowed_content_types: frozenset[str] | None = None
+    allow_redirects: bool = True
 
 
 @dataclass(frozen=True)
@@ -39,6 +40,11 @@ class RemoteDownloadResult:
     payload: bytes
     content_type: str
     final_url: str
+
+
+class _NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
 
 
 class RemoteDownloadManager:
@@ -85,7 +91,8 @@ class RemoteDownloadManager:
             **dict(request.headers),
         }
         http_request = Request(encoded_url, headers=headers)
-        with urlopen(http_request, timeout=request.timeout_seconds) as response:
+        open_url = urlopen if request.allow_redirects else build_opener(_NoRedirect()).open
+        with open_url(http_request, timeout=request.timeout_seconds) as response:
             final_url = str(response.geturl() or encoded_url)
             _validate_url(final_url, allowed_hosts=request.allowed_hosts)
             content_type = _content_type(response.headers)

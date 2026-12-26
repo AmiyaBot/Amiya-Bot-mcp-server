@@ -65,14 +65,17 @@ def _download(request: Request, snapshot: Snapshot, name: str | None = None) -> 
     file = public.manifest if name is None else public.files.get(name)
     if file is None:
         raise error(404, "文件不在公开清单中")
+    return json_file_response(request, snapshot.version, file)
 
+
+def json_file_response(request: Request, version: str, file: PublicFile, raw: bytes | None = None) -> Response:
     compressed = _use_gzip(request.headers.get("accept-encoding", ""))
     etag = f'"{file.gzip_sha256 if compressed else file.sha256}"'
     headers = {
         "ETag": etag,
         "Vary": "Accept-Encoding",
         "Cache-Control": "public, no-cache",
-        "X-Data-Version": snapshot.version,
+        "X-Data-Version": version,
     }
     validators = request.headers.get("if-none-match", "").split(",")
     if any(tag.strip().removeprefix("W/") in ("*", etag) for tag in validators):
@@ -83,6 +86,8 @@ def _download(request: Request, snapshot: Snapshot, name: str | None = None) -> 
     if request.method == "HEAD" or compressed:
         body = b"" if request.method == "HEAD" else file.compressed
         return Response(body, media_type="application/json", headers=headers)
+    if raw is not None:
+        return Response(raw, media_type="application/json", headers=headers)
     return StreamingResponse(_decompressed(file), media_type="application/json", headers=headers)
 
 

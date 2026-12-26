@@ -8,6 +8,7 @@ from typing import Any, Dict, List
 
 from src.app.config import Config
 from src.data.models.bundle import DataBundle
+from src.data.models.operator_catalog import build_catalog
 from src.data.repository.bundle.autochess import build_autochess_entries
 from src.data.repository.bundle.public_data import build_public_data
 from src.data.repository.bundle.bundle_validation import GAMEDATA_TABLE_SPECS
@@ -67,6 +68,7 @@ def load_bundle_from_disk(
     resource_root: Path | None = None,
     *,
     include_public_data: bool = False,
+    fallback_assets: Path | None = None,
 ) -> DataBundle:
     if cfg.ResourcePath is None:
         raise ValueError("ResourcePath must be configured")
@@ -86,6 +88,8 @@ def load_bundle_from_disk(
 
     # 档案卡的龙门币晋升成本来自可选常量表。
     tables["gamedata"]["gamedata_const"] = _read_json(game_root / "excel" / "gamedata_const.json")
+
+    tables["gamedata"]["char_patch_table"] = _read_json(game_root / "excel" / "char_patch_table.json")
 
     # 2) 添加本地表 ProjectRoot/data/local/*.json
     # 这些表用于存放项目本地的自定义数据
@@ -141,6 +145,8 @@ def load_bundle_from_disk(
         tables=tables,
         autochess_entries=autochess_entries,
         autochess_alias_to_ids=autochess_alias_to_ids,
+        # 离线恢复候选目录在发布时才会建立 assets 链接，建索引须使用同一份回退素材。
+        operator_catalog=build_catalog(fallback_assets or resolved_resource_root / "assets", tables, operators),
         public_data=build_public_data(game_root, version) if include_public_data else None,
     )
 

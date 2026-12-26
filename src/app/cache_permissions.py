@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import logging
+import os
+import tempfile
 from pathlib import Path
 
 logger = logging.getLogger(__name__)
@@ -36,3 +38,17 @@ def repair_cache_file_permissions(cache_root: Path) -> tuple[int, int]:
         logger.exception("扫描缓存目录失败: %s", cache_root)
 
     return repaired, failed
+
+
+def atomic_cache_write(path: Path, payload: bytes) -> None:
+    """多进程可共享缓存目录，读者只会看到完整文件。"""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as tmp:
+        temp = Path(tmp.name)
+        try:
+            tmp.write(payload)
+            tmp.close()
+            temp.chmod(CACHE_FILE_MODE)
+            os.replace(temp, path)
+        finally:
+            temp.unlink(missing_ok=True)

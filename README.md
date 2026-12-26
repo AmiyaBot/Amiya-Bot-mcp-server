@@ -7,7 +7,13 @@ AmiyaBot MCP Server 是面向《明日方舟》数据查询的 MCP 服务。它�
 
 自 v1.3.0 起，服务提供[只读 JSON 数据 API](DATA_API.md)。第三方可以直接通过 HTTP GET 下载当前原始数据或查询结构化资料，无需 MCP 客户端。与现有服务共用端口和资源更新流程。
 
-1.3.0 版本支持查询干员、技能、精英化与技能升级材料、模组、召唤物、皮肤、材料、关卡、敌人、公开招募、集成战略藏品与主题机制道具、卫戍协议盟约与策略和游戏术语。
+1.4.0 版本支持查询干员、技能、精英化与技能升级材料、模组、召唤物、皮肤、材料、关卡、敌人、公开招募、集成战略藏品与主题机制道具、卫戍协议盟约与策略和游戏术语。
+
+## v1.4.0 更新
+
+新增 13 个面向插件的 [GET 接口](DATA_API.md#插件数据-api)，可一次获取干员属性、职业关系和获取限制，按游戏 ID 发现头像、半身像、立绘、技能图标、档案和多语言语音。模拟寻访接口保留旧版机器人配置中的历史池、UP、排除项和权重。客户端负责具体玩法与玩家数据。
+
+可先查询 `/api/v1/capabilities` 和 `/api/v1/version`。公共契约的版本号与服务发行版本独立。新增 JSON 接口支持 gzip、ETag 和条件请求，原结构化查询保持 `no-store`。
 
 ## v1.3.0 更新
 
@@ -102,7 +108,7 @@ SHA-256 作为缓存键，不包含搜索词；相同 ID 和顺序可跨搜索�
 
 ### Docker（推荐）
 
-以下命令会创建持久化目录并启动 v1.3.0。
+以下命令会创建持久化目录并启动 v1.4.0。
 
 ```bash
 mkdir -p ./amiyabot-resources
@@ -111,7 +117,7 @@ docker run -d \
   --name amiyabot-mcp \
   -p 9000:9000 \
   -v "$(pwd)/amiyabot-resources:/app/resources" \
-  hsyhhssyy/amiyabot-mcp:v1.3.0
+  hsyhhssyy/amiyabot-mcp:v1.4.0
 ```
 
 首次启动时，容器会自动把游戏资源下载到挂载目录；所需时间取决于网络和磁盘性能。建议为资源、缓存和日志预留至少 20 GiB 空间。
@@ -140,13 +146,13 @@ ingress:
     secretName: amiyabot-example-tls
 ```
 
-使用上述配置安装 v1.3.0。
+使用上述配置安装 v1.4.0。
 
 ```bash
 helm repo add amiyabot https://AmiyaBot.github.io/Amiya-Bot-mcp-server
 helm repo update
 helm upgrade --install amiyabot-mcp amiyabot/amiyabot-mcp \
-  --version 1.3.0 \
+  --version 1.4.0 \
   -f values.yaml
 ```
 
@@ -160,11 +166,11 @@ Chart 默认创建 PVC 并将其挂载到 `/app/resources`。已有 PVC 可以�
 
 #### 一键安装
 
-下面的命令会将 1.3.0 安装到 `~/.local/share/amiyabot-cli/venv`，并在 `~/.local/bin` 创建 `amiyabot-cli`。
+下面的命令会将 1.4.0 安装到 `~/.local/share/amiyabot-cli/venv`，并在 `~/.local/bin` 创建 `amiyabot-cli`。
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/AmiyaBot/Amiya-Bot-mcp-server/v1.3.0/install.sh \
-  | AMIYABOT_PIP_SOURCE="git+https://github.com/AmiyaBot/Amiya-Bot-mcp-server.git@v1.3.0" sh
+curl -fsSL https://raw.githubusercontent.com/AmiyaBot/Amiya-Bot-mcp-server/v1.4.0/install.sh \
+  | AMIYABOT_PIP_SOURCE="git+https://github.com/AmiyaBot/Amiya-Bot-mcp-server.git@v1.4.0" sh
 ```
 
 如果 `~/.local/bin` 不在 `PATH` 中，安装脚本会显示需要加入 shell 配置的内容。
@@ -172,14 +178,14 @@ curl -fsSL https://raw.githubusercontent.com/AmiyaBot/Amiya-Bot-mcp-server/v1.3.
 不需要图片渲染时，可以跳过 Chromium 安装：
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/AmiyaBot/Amiya-Bot-mcp-server/v1.3.0/install.sh \
-  | AMIYABOT_PIP_SOURCE="git+https://github.com/AmiyaBot/Amiya-Bot-mcp-server.git@v1.3.0" sh -s -- --no-playwright
+curl -fsSL https://raw.githubusercontent.com/AmiyaBot/Amiya-Bot-mcp-server/v1.4.0/install.sh \
+  | AMIYABOT_PIP_SOURCE="git+https://github.com/AmiyaBot/Amiya-Bot-mcp-server.git@v1.4.0" sh -s -- --no-playwright
 ```
 
 #### 从源码安装
 
 ```bash
-git clone --branch v1.3.0 --depth 1 https://github.com/AmiyaBot/Amiya-Bot-mcp-server.git
+git clone --branch v1.4.0 --depth 1 https://github.com/AmiyaBot/Amiya-Bot-mcp-server.git
 cd Amiya-Bot-mcp-server
 
 python3 -m venv .venv
@@ -216,6 +222,10 @@ curl --compressed http://127.0.0.1:9000/manifest.json
 curl --compressed http://127.0.0.1:9000/excel/character_table.json
 curl -G --data-urlencode 'q=阿米娅' http://127.0.0.1:9000/api/v1/search
 curl http://127.0.0.1:9000/api/v1/operators/char_002_amiya/skills
+curl --compressed http://127.0.0.1:9000/api/v1/capabilities
+curl --compressed 'http://127.0.0.1:9000/api/v1/operators/summary?limit=1000&is_obtainable=true'
+curl --compressed http://127.0.0.1:9000/api/v1/operators/char_002_amiya/assets
+curl --compressed 'http://127.0.0.1:9000/api/v1/gacha/pools?limit=1000'
 ```
 
 [数据调用指南](DATA_API.md) 包含所有路径、参数、校验方式、错误码与部署注意事项。上述接口只提供当前数据，内部仍保留故障回退所需的资源。
@@ -304,7 +314,7 @@ docker run -d \
   -p 9000:9000 \
   -v "$(pwd)/amiyabot-resources:/app/resources" \
   -v "$(pwd)/config.json:/app/config.json:ro" \
-  hsyhhssyy/amiyabot-mcp:v1.3.0
+  hsyhhssyy/amiyabot-mcp:v1.4.0
 ```
 
 ## 图片与静态资源接口
@@ -471,6 +481,8 @@ Web 服务每 60 秒执行一次轻量资源可读性检查，每 15 分钟检�
 旧版 `resources/assets/` 与 `resources/gamedata/` 会继续作为首次启动的只读来源；第一次成功更新后自动迁移到版本化发布目录。执行单次 CLI 查询时，如果本地命令服务尚未运行，CLI 会尝试自动在后台启动它。
 
 ## 升级
+
+模拟寻访配置独立按小时同步，失败时保留上次有效配置。图片和语音仅在请求具体文件时按需下载。Docker 和 Kubernetes 部署请保留可写资源卷，核对外部 `BaseUrl` 前缀、媒体路径和出站网络，详见[插件数据服务运行说明](.docs/common/插件数据服务.md)。
 
 - Docker：拉取目标版本镜像后，用相同的端口、配置和资源目录重新创建容器。`/app/resources` 已正确挂载时，资源和缓存会保留。
 - Helm：更新仓库后执行 `helm upgrade`，并通过 `--version` 固定目标 Chart 版本。

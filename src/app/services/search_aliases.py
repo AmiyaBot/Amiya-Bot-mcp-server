@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 from dataclasses import dataclass, field
 import json
 import logging
@@ -11,6 +12,7 @@ from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
 from src.app.remote_download_manager import DEFAULT_REMOTE_DOWNLOAD_USER_AGENT
+from src.data.models.operator_catalog import exact_key
 
 
 logger = logging.getLogger(__name__)
@@ -45,6 +47,32 @@ class SearchAliasSnapshot:
     )
     synced_at: float | None = None
     source_record_count: int = 0
+    version: str | None = field(init=False, default=None)
+    exact_aliases: Mapping[str, tuple[str, ...]] = field(init=False, repr=False)
+
+    def __post_init__(self):
+        normalized = {}
+        for alias, origins in self.alias_to_origins.items():
+            key = exact_key(alias)
+            normalized[key] = normalized.get(key, ()) + tuple(exact_key(o) for o in origins)
+        object.__setattr__(self, "exact_aliases", MappingProxyType(normalized))
+        if self.synced_at is not None or self.alias_to_origins:
+            raw = json.dumps({k: sorted(v) for k, v in self.alias_to_origins.items()}, sort_keys=True)
+            object.__setattr__(self, "version", hashlib.sha256(raw.encode()).hexdigest())
+
+    def operator_ids(self, key: str, exact: Mapping[str, list[str]]) -> set[str]:
+        """与统一搜索一样沿原词链定位目标，在此保留全部精确干员 ID。"""
+        pending = [key]
+        visited, matches = set(), set()
+        while pending:
+            name = pending.pop()
+            if name in visited:
+                continue
+            visited.add(name)
+            matches.update(exact.get(name, ()))
+            if name == key or name not in exact:
+                pending.extend(self.exact_aliases.get(name, ()))
+        return matches
 
     @classmethod
     def empty(cls) -> "SearchAliasSnapshot":

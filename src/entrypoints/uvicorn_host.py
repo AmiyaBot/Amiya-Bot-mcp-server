@@ -26,6 +26,7 @@ from src.adapters.cmd.app import execute_registered_command
 from src.app.card_fileservier import register_cardserver_asgi
 from src.app.static_media import StaticCacheControlMiddleware
 from src.app.context import AppContext
+from src.app.services.gacha import GachaRepository
 from src.app.config import Config, load_from_disk
 from src.app.runtime_state import resource_update_status_path
 from src.app.services.resource_update import read_resource_update_status
@@ -248,6 +249,21 @@ async def _periodic_update_loop(
         await asyncio.sleep(health_check_interval_seconds)
 
 
+async def _periodic_gacha_sync_loop(ctx: AppContext):
+    restored = False
+    while True:
+        if ctx.data_repository.is_ready():
+            catalog = ctx.data_repository.get_bundle().operator_catalog
+            if catalog is not None:
+                if not restored:
+                    await asyncio.to_thread(ctx.gacha_repository.restore, catalog)
+                    restored = True
+                synced = await ctx.gacha_repository.sync(ctx.download_manager, catalog)
+                await asyncio.sleep(3600 if synced else 300)
+                continue
+        await asyncio.sleep(10)
+
+
 async def _periodic_alias_sync_loop(
     app: FastAPI,
     interval_seconds: int = SEARCH_ALIAS_SYNC_INTERVAL_SECONDS,
@@ -363,6 +379,8 @@ def create_app(cfg: Config) -> FastAPI:
                 )
             )
             log.info("后台资源刷新与别名同步任务已创建")
+            ctx.gacha_repository = GachaRepository(cfg.ResourcePath)
+            gacha_task = asyncio.create_task(_periodic_gacha_sync_loop(ctx))
 
             try:
                 yield
@@ -370,7 +388,9 @@ def create_app(cfg: Config) -> FastAPI:
                 log.info("Web 服务进入关闭流程")
                 resource_task.cancel()
                 alias_task.cancel()
+                gacha_task.cancel()
                 await asyncio.gather(
+                    gacha_task,
                     resource_task,
                     alias_task,
                     return_exceptions=True,

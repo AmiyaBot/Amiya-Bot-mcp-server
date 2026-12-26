@@ -7,6 +7,7 @@ from src.domain.models.enemy import Enemy
 from src.domain.models.skin import Skin
 from src.domain.models.stage import Stage
 from src.data.models.public_data import PublicData
+from src.data.models.operator_catalog import OperatorCatalog
 from src.helpers.bundle import *
 
 @dataclass(frozen=True, slots=True)
@@ -69,3 +70,5 @@ class DataBundle:
 
     public_data: PublicData | None = field(default=None, repr=False)
     """公开 JSON 与业务查询共享一次快照切换。"""
+
+    operator_catalog: OperatorCatalog | None = field(default=None, repr=False)

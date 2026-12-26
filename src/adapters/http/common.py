@@ -13,6 +13,7 @@ from src.data.repository.data_repository import DataNotReadyError
 class Snapshot:
     context: AppContext
     bundle: DataBundle
+    root_path: str = ""
 
     @property
     def version(self) -> str:
@@ -29,7 +30,7 @@ async def current_snapshot(request: Request, response: Response) -> Snapshot:
     if repository is None or not repository.is_ready():
         raise error(503, "游戏数据尚未就绪")
     try:
-        snapshot = Snapshot(context, repository.get_bundle())
+        snapshot = Snapshot(context, repository.get_bundle(), request.scope.get("root_path", "").rstrip("/"))
     except DataNotReadyError:
         raise error(503, "游戏数据尚未就绪") from None
     response.headers["X-Data-Version"] = snapshot.version

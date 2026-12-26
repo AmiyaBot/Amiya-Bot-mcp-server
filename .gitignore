@@ -52,3 +52,4 @@ data/local/resource-update.lock
 !tests/test_operator_portrait.py
 !tests/test_operator_portrait_skin.py
 !tests/test_public_api.py
+!tests/test_plugin_api.py

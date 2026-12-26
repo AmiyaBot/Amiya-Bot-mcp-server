@@ -11,6 +11,8 @@
 
 ## 本仓库技术特点
 
+[插件数据服务架构与运行维护](common/插件数据服务.md) 说明公共 HTTP 契约、干员及职业形态索引、模拟寻访配置同步和媒体缓存。调用方可直接使用[数据 API](../DATA_API.md#插件数据-api) 获取资料，游戏逻辑和用户数据留在插件侧。
+
 - 分层架构:`adapters`(cmd/mcp)→ `app`(bootstrap/渲染器/服务/转换器)→ `domain`(领域模型与服务)。
 - 数据结构重做:调整了 `TableData` 的 PythonObject 结构,把其中因历史遗留产生的一系列字段修正为更合适的组织形式,并优化了加载速度。
 - 卡片渲染:Jinja2 模板 + Playwright 服务端渲染,支持 html/json/txt 三种输出。
@@ -24,6 +26,7 @@
 ├── README.md              # 本文件:项目背景与目录说明
 ├── common/                # 跨 stage 稳定复用的共享资料
 │   ├── MCP工具说明.md      # 对外 MCP 工具契约
+│   ├── 插件数据服务.md     # HTTP 插件数据架构与运行维护
 │   └── stage-template/    # stage 文档模板
 └── stages/                # 各阶段规划文档
     ├── stage1/

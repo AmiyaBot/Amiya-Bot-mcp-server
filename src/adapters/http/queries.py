@@ -71,6 +71,9 @@ def _get(records: Mapping[str, T], key: str) -> T:
 
 
 def _operator(snapshot: Current, operator_id: str) -> Operator:
+    catalog = getattr(snapshot.bundle, "operator_catalog", None)
+    if catalog and operator_id in catalog.entries:
+        return catalog.entries[operator_id].op
     return _get(snapshot.bundle.operators, operator_id)
 
 
@@ -101,7 +104,16 @@ def operator_detail(snapshot: Current, op: SelectedOperator) -> Detail:
         snapshot.context, op, bundle=snapshot.bundle, include_assets=False,
     )
     tokens = build_token_entries(snapshot.bundle.tokens, op.token_ids or [])
-    return Detail(version=snapshot.version, data={"id": op.id, **build_operator_payload(result, tokens)})
+    data = {"id": op.id, **build_operator_payload(result, tokens)}
+    repository = getattr(snapshot.context, "gacha_repository", None)
+    if repository is not None and snapshot.bundle.operator_catalog:
+        gacha = repository.get(snapshot.bundle.operator_catalog)
+        if gacha:
+            restriction = gacha.by_id.get(op.id)
+            flags = data["分类"]["状态标记"]
+            flags["限定干员"] = bool(restriction and restriction.is_limited)
+            flags["当前不可获取"] = bool(restriction and restriction.is_unavailable)
+    return Detail(version=snapshot.version, data=data)
 
 
 @router.get("/operators/{operator_id}/skills", summary="全部技能及各等级数据")

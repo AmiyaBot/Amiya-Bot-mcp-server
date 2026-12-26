@@ -38,15 +38,14 @@ def _mount_transformable_dir(
     """图片目录挂载：支持 `?w=&q=` 按需缩放，见 image_transform 模块。"""
     root.mkdir(parents=True, exist_ok=True)
     cache_root.mkdir(parents=True, exist_ok=True)
-    app.mount(
-        mount_path,
-        TransformableStaticFiles(
-            directory=str(root),
-            cache_directory=cache_root,
-            html=False,
-        ),
-        name=name,
+    files = TransformableStaticFiles(
+        directory=str(root),
+        cache_directory=cache_root,
+        html=False,
     )
+    app.mount(mount_path, files, name=name)
+    if mount_path == CHAR_SKIN_MOUNT_PATH:
+        app.state.skin_files = files
 
 
 class ActiveGameAssets:

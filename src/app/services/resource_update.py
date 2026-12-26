@@ -297,6 +297,7 @@ def _build_required_bundle(
         version=prepared.version,
         resource_root=prepared.root,
         include_public_data=True,
+        fallback_assets=prepared.fallback_assets,
     )
     validate_data_bundle(bundle)
     return bundle
