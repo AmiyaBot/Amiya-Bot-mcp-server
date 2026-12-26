@@ -11,7 +11,7 @@ from src.data.repository.data_repository import DataRepository
 
 logger = logging.getLogger(__name__)
 
-async def build_context_from_disk(cfg) -> AppContext:
+async def build_context_from_disk(cfg, *, include_public_data: bool = False) -> AppContext:
 
     cache_root = cfg.ResourcePath / "cache"
     repaired = 0
@@ -32,6 +32,8 @@ async def build_context_from_disk(cfg) -> AppContext:
 
     data_repo = DataRepository(
         cfg=cfg,
+        # 交互式和离线 CLI 无需为 HTTP 下载预压缩所有原始文件。
+        include_public_data=include_public_data,
     )
     try:
         await data_repo.startup_prepare(False)

@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, List, Union
 
+from src.helpers.glossary import glossary_table
+
 if TYPE_CHECKING:
     from src.app.context import AppContext
 
@@ -21,8 +23,11 @@ def query_glossary(context: AppContext, glossary_name: Union[List[str], str]) ->
         return {}
 
     bundle = context.data_repository.get_bundle()
-    glossary = bundle.tables.get("local_glossary")
-    if glossary is None:
+    return match_glossary(glossary_table(bundle), glossary_name)
+
+
+def match_glossary(glossary: dict[str, str], glossary_name: Union[List[str], str]) -> dict[str, str]:
+    if not glossary:
         return {}
 
     terms: List[str] = []

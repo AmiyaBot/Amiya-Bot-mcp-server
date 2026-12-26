@@ -299,7 +299,7 @@ def build_potential_icon_data() -> str:
 
 
 def build_operator_query_result(
-    ctx: AppContext, op: Operator, *, bundle: DataBundle | None = None
+    ctx: AppContext, op: Operator, *, bundle: DataBundle | None = None, include_assets: bool = True
 ) -> QueryResult:
     """基于已解析的 Operator 对象构建 QueryResult，不做名称搜索。"""
     if bundle is None:
@@ -317,20 +317,22 @@ def build_operator_query_result(
         title=op.name,
         data={
             "op": op,
-            "autochess": build_operator_autochess(bundle, op.id, ctx.cfg.ProjectRoot),
+            "autochess": build_operator_autochess(bundle, op.id, ctx.cfg.ProjectRoot, include_assets=include_assets),
             "skin_url": "",
             "base_attr": build_base_attr(op),
             "trust_attr": build_trust_attr(op),
             "module_attr": build_module_attr(op),
             "op_range_html": None,
             "skill_range_html": {},
-            "skill_icon_data": build_skill_icon_data(op, get_bundle_resource_root(bundle, ctx)),
-            "building_skill_icon_data": build_building_skill_icon_data(building_skills, get_bundle_resource_root(bundle, ctx)),
-            "template_bg_data": build_operator_template_bg_data(ctx.cfg.ProjectRoot),
-            "template_bg_url": build_operator_template_bg_url(ctx.cfg.ProjectRoot),
-            "template_font_url": build_operator_template_font_url(ctx.cfg.ProjectRoot),
-            "class_icon_data": build_operator_class_icon_data(op, get_bundle_resource_root(bundle, ctx)),
-            "potential_icon_data": build_potential_icon_data(),
+            **({
+                "skill_icon_data": build_skill_icon_data(op, get_bundle_resource_root(bundle, ctx)),
+                "building_skill_icon_data": build_building_skill_icon_data(building_skills, get_bundle_resource_root(bundle, ctx)),
+                "template_bg_data": build_operator_template_bg_data(ctx.cfg.ProjectRoot),
+                "template_bg_url": build_operator_template_bg_url(ctx.cfg.ProjectRoot),
+                "template_font_url": build_operator_template_font_url(ctx.cfg.ProjectRoot),
+                "class_icon_data": build_operator_class_icon_data(op, get_bundle_resource_root(bundle, ctx)),
+                "potential_icon_data": build_potential_icon_data(),
+            } if include_assets else {}),
             "classes_icons": CLASSICON,
             "sp_type_name": SP_TYPE_NAME,
             "skill_type_name": SKILL_TYPE_NAME,

@@ -6,6 +6,7 @@ from src.domain.models.operator import Operator
 from src.domain.models.enemy import Enemy
 from src.domain.models.skin import Skin
 from src.domain.models.stage import Stage
+from src.data.models.public_data import PublicData
 from src.helpers.bundle import *
 
 @dataclass(frozen=True, slots=True)
@@ -65,3 +66,6 @@ class DataBundle:
     """卫戍协议盟约、棋子、策略资料；ID 隔离活动、版本和教程规则。"""
     autochess_alias_to_ids: Dict[str, list[str]] = field(default_factory=dict)
     """卫戍协议名称、原始 ID 和干员 ID 到资料 ID 的映射。"""
+
+    public_data: PublicData | None = field(default=None, repr=False)
+    """公开 JSON 与业务查询共享一次快照切换。"""

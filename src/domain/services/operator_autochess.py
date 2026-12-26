@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 
-def build_operator_autochess(bundle, operator_id: str, project_root: Path, *, now=None):
+def build_operator_autochess(bundle, operator_id: str, project_root: Path, *, now=None, include_assets=True):
     # 2026-11-11: 当期判定迁至 current_autochess_version，供角色卡与盟约查询共享。
     current = current_autochess_version(bundle, now=now)
     if not current:
@@ -23,6 +23,8 @@ def build_operator_autochess(bundle, operator_id: str, project_root: Path, *, no
     assets = project_root / "data/templates/operator_info/assets/autochess"
 
     def icon(name):
+        if not include_assets:
+            return ""
         path = assets / name
         if not path.is_file():
             return ""

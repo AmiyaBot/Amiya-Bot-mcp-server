@@ -102,6 +102,7 @@ class DataRepository:
     """
 
     cfg: Config
+    include_public_data: bool = True
 
     _maintainer: Optional[GitGameDataMaintainer] = field(default=None, init=False, repr=False)
     _bundle: Optional[DataBundle] = field(default=None, init=False, repr=False)
@@ -393,6 +394,7 @@ class DataRepository:
             self.cfg,
             version=version,
             resource_root=resource_root,
+            include_public_data=self.include_public_data,
         )
         validate_data_bundle(bundle)
         return bundle

@@ -79,11 +79,13 @@ def _normalize_tags(tags: list[str], known_tags: set[str]) -> tuple[list[str], i
     return normalized, max_rarity
 
 
-async def query_recruit(context: AppContext, tags: list[str]) -> QueryExecutionResult:
-    bundle = context.data_repository.get_bundle()
+def build_recruit_result(bundle, tags: list[str], *, max_tags: int | None = None) -> QueryExecutionResult:
+    """共享招募计算，限制合并拆词后的标签数，避免公开接口枚举过多组合。"""
     recruit_operators = [op for op in (bundle.operators or {}).values() if op.is_recruit]
     known_tags = {tag for op in recruit_operators for tag in op.tags}
     tags, max_rarity = _normalize_tags(tags or [], known_tags)
+    if max_tags is not None and len(tags) > max_tags:
+        raise ValueError(f"最多支持 {max_tags} 个公招标签")
     if not tags:
         return QueryExecutionResult(
             data={"tags": [], "available_tags": sorted(known_tags)},
@@ -125,6 +127,16 @@ async def query_recruit(context: AppContext, tags: list[str]) -> QueryExecutionR
             message="没有找到可以锁定稀有干员的组合",
         )
     groups.sort(key=lambda item: (-len(item["tags"]), -item["max_rarity"]))
+    return QueryExecutionResult(data={"tags": tags, "groups": groups})
+
+
+async def query_recruit(context: AppContext, tags: list[str]) -> QueryExecutionResult:
+    bundle = context.data_repository.get_bundle()
+    result = build_recruit_result(bundle, tags)
+    if result.message:
+        return result
+    tags = result.data["tags"]
+    groups = result.data["groups"]
 
     # 使用与源插件一致的深色横向布局，复用现有卡片服务输出图片 URL。
     # AI-CORRECTION 2026-09-04: 渲染数据使用独立副本，避免 Base64 头像进入 MCP 响应。

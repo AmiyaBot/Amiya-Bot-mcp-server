@@ -5,7 +5,16 @@
 
 AmiyaBot MCP Server 是面向《明日方舟》数据查询的 MCP 服务。它基于本地游戏资源提供结构化数据和图片卡片，并附带命令行工具 `amiyabot-cli`。
 
-1.1.3 版本支持查询干员、技能、精英化与技能升级材料、模组、召唤物、皮肤、材料、关卡、敌人、公开招募、集成战略藏品与主题机制道具、卫戍协议盟约与策略和游戏术语。
+自 v1.3.0 起，服务提供[只读 JSON 数据 API](DATA_API.md)。第三方可以直接通过 HTTP GET 下载当前原始数据或查询结构化资料，无需 MCP 客户端。与现有服务共用端口和资源更新流程。
+
+1.3.0 版本支持查询干员、技能、精英化与技能升级材料、模组、召唤物、皮肤、材料、关卡、敌人、公开招募、集成战略藏品与主题机制道具、卫戍协议盟约与策略和游戏术语。
+
+## v1.3.0 更新
+
+- 新增 [JSON 数据 API](DATA_API.md)，可通过 `/manifest.json` 获取当前原始文件清单，按 SHA-256 增量同步，支持 gzip 和 ETag。
+- 新增 23 个结构化查询接口，覆盖干员、材料、关卡、敌人、公开招募等资料。可从 `/api/v1/openapi.json` 获取接口定义。
+- CLI 的 `skill` 和 `glossary` 命令支持 `--json` 输出。
+- 新增罗德岛数据文献馆干员卡片样式，静态图片支持按需缩放与缓存校验。
 
 ## v1.1.3 更新
 
@@ -46,6 +55,8 @@ AmiyaBot MCP Server 是面向《明日方舟》数据查询的 MCP 服务。它�
 - 通过 Streamable HTTP 提供 MCP 服务，可接入支持远程 MCP 的客户端
 - 提供 CLI、Docker 和 Helm 三种使用方式
 - 支持资源首次初始化、后台更新和版本查询
+- 通过 `/manifest.json` 发现可下载的原始 JSON，支持 gzip、ETag 和增量同步
+- 通过 `/api/v1/` 下的 GET 接口查询结构化数据，专用 OpenAPI 规范位于 `/api/v1/openapi.json`
 
 当前提供 17 个 MCP 工具：
 
@@ -91,7 +102,7 @@ SHA-256 作为缓存键，不包含搜索词；相同 ID 和顺序可跨搜索�
 
 ### Docker（推荐）
 
-准备一个持久化目录并启动 1.1.3：
+以下命令会创建持久化目录并启动 v1.3.0。
 
 ```bash
 mkdir -p ./amiyabot-resources
@@ -100,7 +111,7 @@ docker run -d \
   --name amiyabot-mcp \
   -p 9000:9000 \
   -v "$(pwd)/amiyabot-resources:/app/resources" \
-  hsyhhssyy/amiyabot-mcp:v1.1.3
+  hsyhhssyy/amiyabot-mcp:v1.3.0
 ```
 
 首次启动时，容器会自动把游戏资源下载到挂载目录；所需时间取决于网络和磁盘性能。建议为资源、缓存和日志预留至少 20 GiB 空间。
@@ -129,13 +140,13 @@ ingress:
     secretName: amiyabot-example-tls
 ```
 
-安装 1.1.3：
+使用上述配置安装 v1.3.0。
 
 ```bash
 helm repo add amiyabot https://AmiyaBot.github.io/Amiya-Bot-mcp-server
 helm repo update
 helm upgrade --install amiyabot-mcp amiyabot/amiyabot-mcp \
-  --version 1.1.3 \
+  --version 1.3.0 \
   -f values.yaml
 ```
 
@@ -149,11 +160,11 @@ Chart 默认创建 PVC 并将其挂载到 `/app/resources`。已有 PVC 可以�
 
 #### 一键安装
 
-下面的命令会将 1.1.3 安装到 `~/.local/share/amiyabot-cli/venv`，并在 `~/.local/bin` 创建 `amiyabot-cli`：
+下面的命令会将 1.3.0 安装到 `~/.local/share/amiyabot-cli/venv`，并在 `~/.local/bin` 创建 `amiyabot-cli`。
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/AmiyaBot/Amiya-Bot-mcp-server/v1.1.3/install.sh \
-  | AMIYABOT_PIP_SOURCE="git+https://github.com/AmiyaBot/Amiya-Bot-mcp-server.git@v1.1.3" sh
+curl -fsSL https://raw.githubusercontent.com/AmiyaBot/Amiya-Bot-mcp-server/v1.3.0/install.sh \
+  | AMIYABOT_PIP_SOURCE="git+https://github.com/AmiyaBot/Amiya-Bot-mcp-server.git@v1.3.0" sh
 ```
 
 如果 `~/.local/bin` 不在 `PATH` 中，安装脚本会显示需要加入 shell 配置的内容。
@@ -161,14 +172,14 @@ curl -fsSL https://raw.githubusercontent.com/AmiyaBot/Amiya-Bot-mcp-server/v1.1.
 不需要图片渲染时，可以跳过 Chromium 安装：
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/AmiyaBot/Amiya-Bot-mcp-server/v1.1.3/install.sh \
-  | AMIYABOT_PIP_SOURCE="git+https://github.com/AmiyaBot/Amiya-Bot-mcp-server.git@v1.1.3" sh -s -- --no-playwright
+curl -fsSL https://raw.githubusercontent.com/AmiyaBot/Amiya-Bot-mcp-server/v1.3.0/install.sh \
+  | AMIYABOT_PIP_SOURCE="git+https://github.com/AmiyaBot/Amiya-Bot-mcp-server.git@v1.3.0" sh -s -- --no-playwright
 ```
 
 #### 从源码安装
 
 ```bash
-git clone --branch v1.1.3 --depth 1 https://github.com/AmiyaBot/Amiya-Bot-mcp-server.git
+git clone --branch v1.3.0 --depth 1 https://github.com/AmiyaBot/Amiya-Bot-mcp-server.git
 cd Amiya-Bot-mcp-server
 
 python3 -m venv .venv
@@ -195,6 +206,19 @@ Docker 和 Helm 部署会自动启动服务。服务就绪后，可以在服务�
 ```bash
 curl http://127.0.0.1:9000/rest/status
 ```
+
+### 直接读取 JSON
+
+启动服务后，可以在同一端口调用数据接口。原始表保持原文件内容，结构化查询返回 `version` 和 `data`，不生成卡片。
+
+```bash
+curl --compressed http://127.0.0.1:9000/manifest.json
+curl --compressed http://127.0.0.1:9000/excel/character_table.json
+curl -G --data-urlencode 'q=阿米娅' http://127.0.0.1:9000/api/v1/search
+curl http://127.0.0.1:9000/api/v1/operators/char_002_amiya/skills
+```
+
+[数据调用指南](DATA_API.md) 包含所有路径、参数、校验方式、错误码与部署注意事项。上述接口只提供当前数据，内部仍保留故障回退所需的资源。
 
 ### 服务端配置
 
@@ -280,7 +304,7 @@ docker run -d \
   -p 9000:9000 \
   -v "$(pwd)/amiyabot-resources:/app/resources" \
   -v "$(pwd)/config.json:/app/config.json:ro" \
-  hsyhhssyy/amiyabot-mcp:v1.1.3
+  hsyhhssyy/amiyabot-mcp:v1.3.0
 ```
 
 ## 图片与静态资源接口
@@ -412,6 +436,10 @@ amiyabot-cli
 amiyabot-cli op 阿米娅
 amiyabot-cli material 银灰
 amiyabot-cli glossary 攻击力
+
+# 以 JSON 读取全部技能等级和术语解释
+amiyabot-cli --json skill 阿米娅
+amiyabot-cli --json glossary 攻击力
 
 # 查看详细的命令服务连接过程
 amiyabot-cli --verbose op 阿米娅

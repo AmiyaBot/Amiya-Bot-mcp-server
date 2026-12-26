@@ -21,11 +21,12 @@ from src.app.memory_log_handler import get_memory_handler
 from src.adapters.cmd.web_client import compute_service_code_revision
 from src.adapters.cmd.web_client import resolve_service_git_sha
 from src.adapters.mcp.app import register_asgi
+from src.adapters.http.app import register_public_api
 from src.adapters.cmd.app import execute_registered_command
 from src.app.card_fileservier import register_cardserver_asgi
 from src.app.static_media import StaticCacheControlMiddleware
 from src.app.context import AppContext
-from src.app.config import load_from_disk
+from src.app.config import Config, load_from_disk
 from src.app.runtime_state import resource_update_status_path
 from src.app.services.resource_update import read_resource_update_status
 from src.app.services.resource_update import resource_update_in_progress
@@ -296,6 +297,13 @@ def uvicorn_main():
     log.info("日志系统已初始化: level=%s", _log_level_str)
 
     cfg = load_from_disk()
+    app = create_app(cfg)
+    log.info("开始监听 HTTP 服务: host=0.0.0.0 port=9000")
+    uvicorn.run(app, host="0.0.0.0", port=9000)
+
+
+def create_app(cfg: Config) -> FastAPI:
+    """创建与命令行、容器启动时相同的 HTTP 应用，监听地址由宿主提供。"""
     log.info(
         "准备启动 Web 服务: project_root=%s resource_path=%s base_url=%s dns_rebinding_protection=%s",
         cfg.ProjectRoot,
@@ -308,7 +316,7 @@ def uvicorn_main():
     async def lifespan(app: FastAPI):
         try:
             log.info("开始初始化应用上下文")
-            ctx = await build_context_from_disk(cfg)
+            ctx = await build_context_from_disk(cfg, include_public_data=True)
             app.state.ctx = ctx
             app.state.code_revision = compute_service_code_revision(cfg.ProjectRoot)
             app.state.git_sha = resolve_service_git_sha(cfg.ProjectRoot)
@@ -381,7 +389,7 @@ def uvicorn_main():
         allow_credentials=False,  # 用 "*" 时必须 False
         allow_methods=["*"],
         allow_headers=["*"],
-        expose_headers=["Content-Length", "Content-Type", "Mcp-Session-Id"],
+        expose_headers=["Content-Length", "Content-Type", "Mcp-Session-Id", "ETag", "X-Data-Version"],
         max_age=86400,
     )
 
@@ -389,6 +397,7 @@ def uvicorn_main():
     app.add_middleware(StaticCacheControlMiddleware)
 
     register_cardserver_asgi(app, cfg=cfg)
+    register_public_api(app)
 
     @app.get("/health/live", include_in_schema=False)
     async def health_live():
@@ -559,5 +568,4 @@ def uvicorn_main():
     register_asgi(app, cfg=cfg)
     log.info("ASGI 路由注册完成")
 
-    log.info("开始监听 HTTP 服务: host=0.0.0.0 port=9000")
-    uvicorn.run(app, host="0.0.0.0", port=9000)
+    return app

@@ -231,7 +231,7 @@ def _collect_material_icon_ids(*groups_lists) -> set[str]:
 
 
 def build_operator_material_query_result(
-    ctx: AppContext, op: Operator, *, bundle: DataBundle | None = None
+    ctx: AppContext, op: Operator, *, bundle: DataBundle | None = None, include_assets: bool = True
 ) -> QueryResult:
     """基于已解析的 Operator 构建材料 QueryResult，不做名称搜索。"""
     if bundle is None:
@@ -254,9 +254,11 @@ def build_operator_material_query_result(
             "evolve_groups": evolve_groups,
             "common_levels": common_levels,
             "mastery_groups": mastery_groups,
-            "material_icon_data": build_material_icon_data(icon_ids, get_bundle_resource_root(bundle, ctx)),
-            "evolve_badge_data": build_badge_data(EVOLVE_BADGE_NAMES, ctx.cfg.ProjectRoot),
-            "mastery_badge_data": build_badge_data(MASTERY_BADGE_NAMES, ctx.cfg.ProjectRoot),
-            "skill_icon_data": build_skill_icon_data(op, get_bundle_resource_root(bundle, ctx)),
+            **({
+                "material_icon_data": build_material_icon_data(icon_ids, get_bundle_resource_root(bundle, ctx)),
+                "evolve_badge_data": build_badge_data(EVOLVE_BADGE_NAMES, ctx.cfg.ProjectRoot),
+                "mastery_badge_data": build_badge_data(MASTERY_BADGE_NAMES, ctx.cfg.ProjectRoot),
+                "skill_icon_data": build_skill_icon_data(op, get_bundle_resource_root(bundle, ctx)),
+            } if include_assets else {}),
         },
     )

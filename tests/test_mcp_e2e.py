@@ -439,11 +439,7 @@ class TestGetOperatorModules:
 
 
 class TestGetOperatorSkill:
-    """测试 get_operator_skill 工具 — 验证技能卡片内容。
-
-    get_operator_skill 返回 {"data": "<markdown 字符串>"}，
-    格式为多行文本包含干员名、技能名、等级、技力、技能效果等。
-    """
+    """验证 get_operator_skill 返回全部技能及等级的结构化内容。"""
 
     @pytest.fixture(scope="function")
     async def operator_ids(self, mcp_session: Any) -> dict[str, str]:
@@ -459,37 +455,59 @@ class TestGetOperatorSkill:
         return ids
 
     # 技能1在7级时 markdown 中应包含的关键词
-    _SKILL_KEYWORDS = {
-        "阿米娅": ["阿米娅", "战术咏唱·γ", "等级：7", "技力", "技能效果"],
-        "凯尔希": ["凯尔希", "指令：结构加固", "等级：7", "技力", "技能效果"],
-        "银灰": ["银灰", "强力击·γ型", "等级：7", "技力", "技能效果"],
+    # AI-CORRECTION 2026-12-26: 工具已返回所有技能的 JSON，逐项核对技能名和等级字段。
+    _FIRST_SKILL = {
+        "阿米娅": "战术咏唱·γ型",
+        "凯尔希": "指令：结构加固",
+        "银灰": "强力击·γ型",
     }
 
     @pytest.mark.parametrize("operator_name", ["阿米娅", "凯尔希", "银灰"])
     async def test_get_skill_verify_content(
         self, mcp_session: Any, operator_ids: dict[str, str], operator_name: str
     ) -> None:
-        """获取技能（技能1，等级7），验证 markdown 中包含关键信息。"""
+        """核对技能 1 的 7 级内容，以及所有技能的普通等级与专精。"""
         op_id = operator_ids[operator_name]
         result = await mcp_session.call_tool(
             "get_operator_skill",
-            {"operator_id": op_id, "index": 1, "level": 7},
+            {"operator_id": op_id},
         )
         assert result.isError is False, f"工具返回错误(operator={operator_name}): {result.content}"
 
         text = _extract_text(result)
         data = json.loads(text)
 
-        # data 是 markdown 字符串
-        md = data.get("data", "")
-        assert isinstance(md, str) and len(md) > 0, f"技能数据为空(operator={operator_name})"
+        payload = data["data"]
+        assert payload["干员"]["ID"] == op_id
+        assert payload["干员"]["名称"] == operator_name
+        skills = payload["技能"]
+        assert payload["技能数量"] == len(skills) == 3
+        assert skills[0]["名称"] == self._FIRST_SKILL[operator_name]
+        for skill in skills:
+            assert [level["游戏内等级"] for level in skill["等级"]] == [
+                "1", "2", "3", "4", "5", "6", "7", "专精一", "专精二", "专精三",
+            ]
+        level = skills[0]["等级"][6]
+        assert level["解包等级"] == 7 and level["专精等级"] == 0
+        assert level["技力"]["消耗"] > 0
+        assert level["描述"]
 
+        # AI-REMOVED 2026-12-26:
+        # Reason: 旧版文本断言与线上及本地的全等级结构化契约冲突。
+        # Trigger: 两阶段 API 验收前的基线测试中三个干员均失败。
+        # Evidence: operator_skill.py 只接受 operator_id，operator_output.py 返回字典。
+        # Replacement: 上方直接检查技能等级、技力和描述。
+        # Risk: Low。Human Review: Required
+        # Original code:
+        # data 是 markdown 字符串
+        # md = data.get("data", "")
+        # assert isinstance(md, str) and len(md) > 0, f"技能数据为空(operator={operator_name})"
         # 验证 markdown 中包含所有关键信息
-        missing = []
-        for keyword in self._SKILL_KEYWORDS[operator_name]:
-            if keyword not in md:
-                missing.append(keyword)
-        assert not missing, f"技能卡片缺少关键词(operator={operator_name}): {missing}\n实际内容前200字: {md[:200]}"
+        # missing = []
+        # for keyword in self._SKILL_KEYWORDS[operator_name]:
+        #     if keyword not in md:
+        #         missing.append(keyword)
+        # assert not missing, f"技能卡片缺少关键词(operator={operator_name}): {missing}\n实际内容前200字: {md[:200]}"
 
     async def test_get_skill_default_params(self, mcp_session: Any, operator_ids: dict[str, str]) -> None:
         """默认参数（不传 index/level）应正常返回。"""

@@ -154,6 +154,8 @@ async def cmd_operator_skill(ctx: AppContext, args: str) -> str:
         ctx,
         operator_name=operator_name,
     )
+    if getattr(ctx, "output_format", "markdown") == "json":
+        return json.dumps(result.to_response(), ensure_ascii=False, indent=2)
     if result.candidates:
         return f"❌ {result.message}: {', '.join(result.candidates)}，请提供更精确的名称。"
     if result.message:
@@ -179,6 +181,8 @@ async def cmd_glossary(ctx: AppContext, args: str) -> str:
         query_term = args.strip()
 
         matched_terms = query_glossary(ctx, query_term)
+        if getattr(ctx, "output_format", "markdown") == "json":
+            return json.dumps({"data": matched_terms}, ensure_ascii=False, indent=2)
         if not matched_terms:
             return f"❌ 未找到相关术语: {query_term}"
 

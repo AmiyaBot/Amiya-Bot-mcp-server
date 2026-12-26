@@ -496,6 +496,17 @@ def _build_token_owner_map(bundle) -> dict[str, Operator]:
     return token_owner
 
 
+def build_token_detail(bundle: DataBundle, token_id: str) -> tuple[dict, Operator | None]:
+    entries = build_token_entries(bundle.tokens, [token_id])
+    if not entries:
+        return {}, None
+    payload = dict(entries[0])
+    owner = _build_token_owner_map(bundle).get(token_id)
+    if owner is not None:
+        payload["所属干员"] = {"id": owner.id, "名称": owner.name}
+    return payload, owner
+
+
 async def query_token_detail_by_id(
     context: AppContext,
     token_id: str,
@@ -516,23 +527,19 @@ async def query_token_detail_by_id(
         if token is None:
             return QueryExecutionResult(message=f"未找到召唤物ID: {normalized_token_id}")
 
-        entries = build_token_entries(tokens_map, [normalized_token_id])
-        if not entries:
+        payload, owner = build_token_detail(bundle, normalized_token_id)
+        if not payload:
             return QueryExecutionResult(message=f"召唤物数据为空: {normalized_token_id}")
-
-        payload = dict(entries[0])
-        owner = _build_token_owner_map(bundle).get(normalized_token_id)
 
         token_card_url = None
         if owner is not None:
-            payload["所属干员"] = {"id": owner.id, "名称": owner.name}
             bundle_version = getattr(bundle, "version", None) or getattr(bundle, "hash", None) or "v0"
             try:
                 token_card_url = await _render_operator_token_card(
                     context,
                     bundle,
                     owner,
-                    entries,
+                    [payload],
                     bundle_version=bundle_version,
                 )
             except Exception:
@@ -770,6 +777,8 @@ def search(
     context: AppContext,
     query: str,
     limit: int = 10,
+    *,
+    bundle: DataBundle | None = None,
 ) -> QueryExecutionResult:
     from time import perf_counter
     t0 = perf_counter()
@@ -781,7 +790,8 @@ def search(
 
     logger.debug("search 开始: query=%s limit=%s", normalized_query, limit)
 
-    bundle = context.data_repository.get_bundle()
+    if bundle is None:
+        bundle = context.data_repository.get_bundle()
     bundle_operators = len(bundle.operators) if bundle.operators else 0
     name_index_size = len(bundle.operator_name_to_id) if bundle.operator_name_to_id else 0
     token_name_index_size = len(bundle.token_name_to_id) if bundle.token_name_to_id else 0
@@ -1033,6 +1043,16 @@ async def query_operator_basic_by_id(
         return QueryExecutionResult(message="查询干员信息时发生错误.")
 
 
+def build_operator_skills(bundle: DataBundle, resolved: Operator) -> dict:
+    sp_type_table = get_table(bundle.tables, "sp_type", source="local", default={})
+    skill_type_table = get_table(bundle.tables, "skill_type", source="local", default={})
+    return build_operator_skill_payload(
+        resolved,
+        sp_type_name=sp_type_table,
+        skill_type_name=skill_type_table,
+    )
+
+
 async def query_operator_skill_by_id(
     context: AppContext,
     operator_id: str,
@@ -1043,13 +1063,9 @@ async def query_operator_skill_by_id(
             return resolved
 
         bundle = context.data_repository.get_bundle()
-        sp_type_table = get_table(bundle.tables, "sp_type", source="local", default={})
-        skill_type_table = get_table(bundle.tables, "skill_type", source="local", default={})
-        structured_payload = build_operator_skill_payload(
-            resolved,
-            sp_type_name=sp_type_table,
-            skill_type_name=skill_type_table,
-        )
+        structured_payload = build_operator_skills(bundle, resolved)
+        if getattr(context, "output_format", "markdown") == "json":
+            return QueryExecutionResult(data=structured_payload)
 
         bundle_version = getattr(bundle, "version", None) or getattr(bundle, "hash", None) or "v0"
         payload_key = (

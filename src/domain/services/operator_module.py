@@ -331,7 +331,7 @@ def _collect_material_icon_ids(module_entries: list[dict[str, Any]]) -> set[str]
 
 
 def build_operator_module_query_result(
-    ctx: AppContext, op: Operator, *, bundle: DataBundle | None = None
+    ctx: AppContext, op: Operator, *, bundle: DataBundle | None = None, include_assets: bool = True
 ) -> QueryResult:
     """基于已解析的 Operator 构建模组 QueryResult，不做名称搜索。"""
     if bundle is None:
@@ -355,9 +355,11 @@ def build_operator_module_query_result(
         data={
             "op": op,
             "modules": module_entries,
-            "material_icon_data": build_material_icon_data(icon_ids, get_bundle_resource_root(bundle, ctx)),
-            "template_bg_data": build_operator_template_bg_data(ctx.cfg.ProjectRoot),
-            "template_bg_url": build_operator_template_bg_url(ctx.cfg.ProjectRoot),
-            "template_font_url": build_operator_template_font_url(ctx.cfg.ProjectRoot),
+            **({
+                "material_icon_data": build_material_icon_data(icon_ids, get_bundle_resource_root(bundle, ctx)),
+                "template_bg_data": build_operator_template_bg_data(ctx.cfg.ProjectRoot),
+                "template_bg_url": build_operator_template_bg_url(ctx.cfg.ProjectRoot),
+                "template_font_url": build_operator_template_font_url(ctx.cfg.ProjectRoot),
+            } if include_assets else {}),
         },
     )

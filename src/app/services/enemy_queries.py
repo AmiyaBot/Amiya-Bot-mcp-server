@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 from typing import Any
 
-from src.app.context import AppContext, get_bundle_resource_root, get_context_resource_root
+from src.app.context import AppContext, get_bundle_resource_root
 from src.app.services.operator_queries import QueryExecutionResult
 from src.domain.models.enemy import Enemy
 from src.domain.services.operator import build_operator_template_font_url
@@ -77,8 +77,8 @@ def _fallback_enemy_icon_data() -> str:
     return f"data:image/svg+xml;base64,{encoded}"
 
 
-def _public_enemy_icon_url(context: AppContext, enemy_id: str) -> str:
-    icon_path = get_context_resource_root(context) / "assets" / "enemy" / f"{enemy_id}.png"
+def _public_enemy_icon_url(context: AppContext, bundle, enemy_id: str) -> str:
+    icon_path = get_bundle_resource_root(bundle, context) / "assets" / "enemy" / f"{enemy_id}.png"
     if not icon_path.is_file():
         return ""
     try:
@@ -125,21 +125,21 @@ def _format_ability_html(raw_text: str) -> str:
     return "".join(result)
 
 
-def _enemy_summary(context: AppContext, enemy: Enemy) -> dict[str, Any]:
+def _enemy_summary(context: AppContext, bundle, enemy: Enemy) -> dict[str, Any]:
     return {
         "id": enemy.id,
         "name": enemy.name,
         "enemy_index": enemy.index,
         "enemy_level": enemy.enemy_level,
         "enemy_level_name": ENEMY_LEVEL_NAMES.get(enemy.enemy_level, enemy.enemy_level),
-        "icon_url": _public_enemy_icon_url(context, enemy.id),
+        "icon_url": _public_enemy_icon_url(context, bundle, enemy.id),
     }
 
 
 def build_enemy_payload(context: AppContext, bundle, enemy: Enemy) -> dict[str, Any]:
     damage_type_names = [DAMAGE_TYPE_NAMES.get(item, item) for item in enemy.damage_types]
     linked_enemies = [
-        _enemy_summary(context, linked)
+        _enemy_summary(context, bundle, linked)
         for enemy_id in enemy.linked_enemy_ids
         if (linked := (bundle.enemies or {}).get(enemy_id)) is not None
     ]
@@ -154,7 +154,7 @@ def build_enemy_payload(context: AppContext, bundle, enemy: Enemy) -> dict[str, 
         attributes.append(item)
 
     return {
-        **_enemy_summary(context, enemy),
+        **_enemy_summary(context, bundle, enemy),
         "description": enemy.description,
         "damage_types": list(enemy.damage_types),
         "damage_type_names": damage_type_names,

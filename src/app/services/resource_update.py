@@ -296,6 +296,7 @@ def _build_required_bundle(
         cfg,
         version=prepared.version,
         resource_root=prepared.root,
+        include_public_data=True,
     )
     validate_data_bundle(bundle)
     return bundle

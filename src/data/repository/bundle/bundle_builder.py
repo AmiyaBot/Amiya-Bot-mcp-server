@@ -9,6 +9,7 @@ from typing import Any, Dict, List
 from src.app.config import Config
 from src.data.models.bundle import DataBundle
 from src.data.repository.bundle.autochess import build_autochess_entries
+from src.data.repository.bundle.public_data import build_public_data
 from src.data.repository.bundle.bundle_validation import GAMEDATA_TABLE_SPECS
 from src.data.repository.bundle.bundle_validation import ResourceDataError
 from src.data.models._operator_impl import OperatorImpl
@@ -64,6 +65,8 @@ def load_bundle_from_disk(
     cfg: Config,
     version: str | None = None,
     resource_root: Path | None = None,
+    *,
+    include_public_data: bool = False,
 ) -> DataBundle:
     if cfg.ResourcePath is None:
         raise ValueError("ResourcePath must be configured")
@@ -138,6 +141,7 @@ def load_bundle_from_disk(
         tables=tables,
         autochess_entries=autochess_entries,
         autochess_alias_to_ids=autochess_alias_to_ids,
+        public_data=build_public_data(game_root, version) if include_public_data else None,
     )
 
 
